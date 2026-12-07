@@ -331,6 +331,10 @@ export function useSpaces() {
       const ids = new Set(source.tabs.map(tab => tab.id));
       const closeIds = current.filter(tab => ids.has(tab.id)).map(tab => tab.id);
       if (!closeIds.length) return;
+      const nonPinned = current.filter(tab => !tab.pinned);
+      if (!current.some(tab => tab.pinned) && closeIds.length === nonPinned.length) {
+        await browser.tabs.create({ active: false });
+      }
       const previousSpaces = spacesRef.current;
       const previousActive = activeRef.current;
       suppressReplacementRef.current = true;
