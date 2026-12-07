@@ -6,6 +6,8 @@ import { asSpaceTab, currentTabs } from "../lib/tabs";
 import { downloadSpacesBackup, readSpacesBackup } from "../lib/spacesBackup";
 import { t } from "../lib/i18n";
 import { reorderById, reorderSubsetById } from "../lib/reorder";
+import { attachPinKeys } from "../lib/tabIdentity";
+import { orderedPinIds, orderedPins } from "../lib/pinOrder";
 
 const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const TAB_SPACE_KEY = "spacesSidebar.spaceId";
@@ -20,22 +22,6 @@ function tabAssignment(value: unknown): TabAssignment | undefined {
     return { spaceId: value.spaceId, spacePinned: "spacePinned" in value && value.spacePinned === true };
   }
   return undefined;
-}
-
-function orderedPinIds(tabs: BrowserTab[], space: Space): number[] {
-  const global = tabs.filter(tab => tab.pinned).map(tab => tab.id);
-  const globalIds = new Set(global);
-  const pins = [...global, ...space.tabs.filter(item => item.spacePinned && !globalIds.has(item.id)).map(item => item.id)];
-  if (!space.pinOrder?.length) return pins;
-  const positions = new Map(space.pinOrder.map((id, index) => [id, index]));
-  return pins.sort((a, b) => (positions.get(a) ?? Infinity) - (positions.get(b) ?? Infinity));
-}
-
-function orderedPins(tabs: BrowserTab[], space: Space): BrowserTab[] {
-  const byId = new Map(tabs.map(tab => [tab.id, tab]));
-  return orderedPinIds(tabs, space)
-    .map(id => byId.get(id))
-    .filter((tab): tab is BrowserTab => !!tab);
 }
 
 function tabAboveOrBelow(closingId: number, space: Space, before: BrowserTab[], live: BrowserTab[]): number | undefined {
@@ -55,6 +41,7 @@ export function useSpaces() {
   const [activeId, setActiveId] = useState("");
   const [tabs, setTabs] = useState<BrowserTab[]>([]);
   const tabsRef = useRef<BrowserTab[]>([]);
+  const pinKeysRef = useRef(new Map<number, Promise<string>>());
   const [navigationErrors, setNavigationErrors] = useState<Record<number, string>>({});
   const [error, setError] = useState("");
   const spacesRef = useRef<Space[]>([]);
@@ -101,7 +88,7 @@ export function useSpaces() {
   const refresh = useCallback(async (): Promise<void> => {
     if (!keyRef.current) return;
     const revision = revisionRef.current;
-    const current = await currentTabs();
+    const current = await attachPinKeys(await currentTabs(), canUseSessionValues, pinKeysRef.current);
     if (revision !== revisionRef.current) return refresh();
     const live = new Map(current.filter(tab => !tab.pinned).map(tab => [tab.id, tab]));
     let next = spacesRef.current.map((space, index) => ({
@@ -294,10 +281,9 @@ export function useSpaces() {
     try {
       const selected = spacesRef.current.find(space => space.id === activeRef.current);
       if (!selected) return;
-      const current = await currentTabs();
-      const ordered = orderedPins(current, selected);
+      const ordered = orderedPins(tabsRef.current, selected);
       if (!ordered.some(tab => tab.id === sourceId) || !ordered.some(tab => tab.id === targetId)) return;
-      const nextOrder = reorderById(ordered, sourceId, targetId).map(tab => tab.id);
+      const nextOrder = reorderById(ordered, sourceId, targetId).map(tab => tab.pinKey ?? String(tab.id));
       await persist(spacesRef.current.map(space => space.id === selected.id
         ? { ...space, pinOrder: nextOrder } : space));
     } catch (err) { setError(String(err)); }

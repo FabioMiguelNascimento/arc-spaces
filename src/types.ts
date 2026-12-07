@@ -14,10 +14,11 @@ export type Space = {
   color: SpaceColor;
   icon?: SpaceIconId;
   tabs: SpaceTab[];
-  pinOrder?: number[];
+  pinOrder?: Array<number | string>;
 };
 
 export type BrowserTab = SpaceTab & {
+  pinKey?: string;
   index: number;
   active: boolean;
   pinned: boolean;

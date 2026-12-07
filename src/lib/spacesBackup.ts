@@ -53,9 +53,11 @@ export async function readSpacesBackup(file: File, currentTabs: BrowserTab[]) {
       title: saved.title,
       color: isSpaceColor(saved.color) ? saved.color : spaceColorOptions[index % spaceColorOptions.length].id,
       icon: isSpaceIconId(saved.icon) ? saved.icon : defaultSpaceIcon(index),
-      pinOrder: Array.isArray(saved.pinOrder) ? saved.pinOrder.flatMap(id => {
-        if (typeof id !== "number") return [];
-        const restored = restoredIds.get(id) ?? (currentTabs.some(tab => tab.pinned && tab.id === id) ? id : undefined);
+      pinOrder: Array.isArray(saved.pinOrder) ? saved.pinOrder.flatMap<string | number>(id => {
+        if (typeof id === "string" && !/^\d+$/.test(id)) return [id];
+        if (typeof id !== "number" && typeof id !== "string") return [];
+        const oldId = Number(id);
+        const restored = restoredIds.get(oldId) ?? (currentTabs.some(tab => tab.pinned && tab.id === oldId) ? oldId : undefined);
         return restored === undefined ? [] : [restored];
       }) : undefined,
       tabs
