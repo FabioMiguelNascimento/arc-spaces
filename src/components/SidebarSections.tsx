@@ -54,12 +54,12 @@ export function TabContent({ tabs, allTabs, spaces, containers, navigationErrors
         (event.target instanceof HTMLElement && event.target.classList.contains("tab-list")))) createTab();
     }}>
     <div className="new-tab-row">
-    <Tooltip label={t("newTabHint")} fill><button className="new-tab" onClick={createTab} onContextMenu={openNewTabMenu}
+    <Tooltip label={t("newTabHint")} placement="bottom" fill><button className="new-tab" onClick={createTab} onContextMenu={openNewTabMenu}
         aria-label={t("newTabHint")}><PlusIcon size={20} weight="bold" aria-hidden="true" /> {t("newTab")}</button></Tooltip>
-      <Tooltip label={t("chooseNewTab")}><button className="new-tab-picker" aria-label={t("chooseNewTab")}
+      <Tooltip label={t("chooseNewTab")} placement="bottom"><button className="new-tab-picker" aria-label={t("chooseNewTab")}
         aria-haspopup="menu" aria-expanded={newTabMenuOpen}
         onClick={event => { event.stopPropagation(); openNewTabMenu(event); }}><CaretDownIcon size={16} weight="bold" aria-hidden="true" /></button></Tooltip>
-      <Tooltip label={t("searchTabs")}><button className="tab-search-toggle" type="button" aria-label={t("searchTabs")}
+      <Tooltip label={t("searchTabs")} placement="bottom"><button className="tab-search-toggle" type="button" aria-label={t("searchTabs")}
         aria-expanded={searchOpen} onClick={() => searchOpen ? search.hide() : search.show(true)}>
         {searchOpen ? <XIcon size={16} weight="bold" aria-hidden="true" />
           : <MagnifyingGlassIcon size={16} weight="bold" aria-hidden="true" />}
@@ -102,7 +102,7 @@ export function SpacesFooter({ spaces, activeId, createSpace, updateSpace, delet
           onEdit={() => setPicker({ mode: "edit", spaceId: space.id })} />
       )}</div>
     </SortableContext>
-    <Tooltip label={t("createSpace")}><button className="add-space" aria-label={t("createSpace")} aria-expanded={picker?.mode === "create"}
+    <Tooltip label={t("createSpace")} placement="top"><button className="add-space" aria-label={t("createSpace")} aria-expanded={picker?.mode === "create"}
       onClick={() => setPicker(current => current?.mode === "create" ? null : { mode: "create" })}>
       <PlusIcon size={19} weight="bold" aria-hidden="true" />
     </button></Tooltip>

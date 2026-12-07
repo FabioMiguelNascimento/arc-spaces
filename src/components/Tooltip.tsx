@@ -2,8 +2,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useAnimatedPresence } from "../hooks/useAnimatedPresence";
 
-type TooltipProps = { label: string; children: ReactNode; placement?: "right" | "top"; fill?: boolean; className?: string };
-type TooltipPosition = { left: number; top: number; side: "right" | "left" | "top" };
+type TooltipProps = { label: string; children: ReactNode; placement?: "right" | "top" | "bottom"; fill?: boolean; className?: string };
+type TooltipPosition = { left: number; top: number; side: "right" | "left" | "top" | "bottom" };
 
 export function Tooltip({ label, children, placement = "right", fill = false, className = "" }: TooltipProps) {
   const anchorRef = useRef<HTMLSpanElement>(null);
@@ -18,6 +18,10 @@ export function Tooltip({ label, children, placement = "right", fill = false, cl
     const gap = 8;
     if (placement === "top") {
       setPosition({ left: rect.left + rect.width / 2, top: rect.top - gap, side: "top" });
+      return;
+    }
+    if (placement === "bottom") {
+      setPosition({ left: rect.left + rect.width / 2, top: rect.bottom + gap, side: "bottom" });
       return;
     }
     setPosition(window.innerWidth - rect.right >= 150

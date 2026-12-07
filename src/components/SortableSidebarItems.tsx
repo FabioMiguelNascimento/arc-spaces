@@ -27,11 +27,11 @@ export function SortablePin({ tab, exiting, container, navigationErrors, activat
     disabled: exiting || suckingTabId === tab.id
   });
   const state = tabState(tab, navigationErrors);
-  const description = `${t("pinnedTab", tab.title)}${container ? ` — ${t("containerNamed", container.name)}` : ""}${state.label ? ` — ${state.label}` : ""}`;
+  const description = `${tab.title || t("newTab")}${container ? ` — ${t("containerNamed", container.name)}` : ""}${state.label ? ` — ${state.label}` : ""}`;
   return <div ref={setNodeRef} className={`pin-item ${isDragging ? "dragging" : ""} ${suckingTabId === tab.id ? "sucking" : ""}`}
     style={{ transform: CSS.Translate.toString(transform), transition }}>
     <div className={`pin-visual ${exiting ? "tab-exiting" : "tab-entering"}`}>
-    <Tooltip label={description} fill><button {...attributes} {...listeners} className={`pin ${tab.active ? "active" : ""}`}
+    <Tooltip label={description} placement="bottom" fill><button {...attributes} {...listeners} className={`pin ${tab.active ? "active" : ""}`}
       aria-label={description} disabled={exiting}
       onClick={event => { if (event.button === 0) activate(tab.id); }}
       onMouseDown={event => { if (event.button === 1) { event.preventDefault(); event.stopPropagation(); } }}
@@ -57,14 +57,14 @@ export function SortableTab({ tab, exiting, container, navigationErrors, activat
   return <div ref={setNodeRef} className={`tab-sortable ${isDragging ? "dragging" : ""} ${isOver ? "drop-target" : ""} ${suckingTabId === tab.id ? "sucking" : ""}`}
     style={{ transform: CSS.Translate.toString(transform), transition }}>
     <div className={`tab-visual ${exiting ? "tab-exiting" : "tab-entering"}`}>
-    <Tooltip label={description} fill><button {...attributes} {...listeners} className={`tab-row ${tab.active ? "active" : ""} ${tab.mutedInfo?.muted ? "has-unmute" : ""}`}
+    <button {...attributes} {...listeners} className={`tab-row ${tab.active ? "active" : ""} ${tab.mutedInfo?.muted ? "has-unmute" : ""}`}
       aria-label={description} disabled={exiting}
       onClick={event => { if (event.button === 0) activate(tab.id); }}
       onMouseDown={event => { if (event.button === 1) { event.preventDefault(); event.stopPropagation(); } }}
       onAuxClick={event => { if (event.button === 1) { event.preventDefault(); event.stopPropagation(); closeTab(tab.id); } }}
       onContextMenu={event => openMenu(tab, event)}>
       <FavIcon tab={tab} navigationErrors={navigationErrors} container={container} /><span className="tab-title">{tab.title || t("newTab")}</span>
-    </button></Tooltip>
+    </button>
     {tab.mutedInfo?.muted && <Tooltip label={t("unmuteTab")} className="tooltip-anchor-overlay"><button className="tab-unmute" type="button" disabled={exiting}
       aria-label={t("unmuteTab")}
       onClick={event => { event.stopPropagation(); unmuteTab(tab.id); }}>
