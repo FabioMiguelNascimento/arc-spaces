@@ -12,6 +12,7 @@ import { SpaceEditor } from "./SpaceEditor";
 import { SortablePin, SortableSpace, SortableTab } from "./SortableSidebarItems";
 import { TabSearch } from "./TabSearch";
 import { useAnimatedPresence } from "../hooks/useAnimatedPresence";
+import { Tooltip } from "./Tooltip";
 
 type OpenMenu = (tab: BrowserTab, event: MouseEvent<HTMLButtonElement>) => void;
 
@@ -53,16 +54,16 @@ export function TabContent({ tabs, allTabs, spaces, containers, navigationErrors
         (event.target instanceof HTMLElement && event.target.classList.contains("tab-list")))) createTab();
     }}>
     <div className="new-tab-row">
-    <button className="new-tab" onClick={createTab} onContextMenu={openNewTabMenu}
-        title={t("newTabHint")}><PlusIcon size={20} weight="bold" aria-hidden="true" /> {t("newTab")}</button>
-      <button className="new-tab-picker" title={t("chooseNewTab")} aria-label={t("chooseNewTab")}
+    <Tooltip label={t("newTabHint")} fill><button className="new-tab" onClick={createTab} onContextMenu={openNewTabMenu}
+        aria-label={t("newTabHint")}><PlusIcon size={20} weight="bold" aria-hidden="true" /> {t("newTab")}</button></Tooltip>
+      <Tooltip label={t("chooseNewTab")}><button className="new-tab-picker" aria-label={t("chooseNewTab")}
         aria-haspopup="menu" aria-expanded={newTabMenuOpen}
-        onClick={event => { event.stopPropagation(); openNewTabMenu(event); }}><CaretDownIcon size={16} weight="bold" aria-hidden="true" /></button>
-      <button className="tab-search-toggle" type="button" title={t("searchTabs")} aria-label={t("searchTabs")}
+        onClick={event => { event.stopPropagation(); openNewTabMenu(event); }}><CaretDownIcon size={16} weight="bold" aria-hidden="true" /></button></Tooltip>
+      <Tooltip label={t("searchTabs")}><button className="tab-search-toggle" type="button" aria-label={t("searchTabs")}
         aria-expanded={searchOpen} onClick={() => searchOpen ? search.hide() : search.show(true)}>
         {searchOpen ? <XIcon size={16} weight="bold" aria-hidden="true" />
           : <MagnifyingGlassIcon size={16} weight="bold" aria-hidden="true" />}
-      </button>
+      </button></Tooltip>
     </div>
     {search.value !== null ? <div className={`search-module ${search.closing ? "closing" : ""}`}
       aria-hidden={search.closing} inert={search.closing}>
@@ -101,10 +102,10 @@ export function SpacesFooter({ spaces, activeId, createSpace, updateSpace, delet
           onEdit={() => setPicker({ mode: "edit", spaceId: space.id })} />
       )}</div>
     </SortableContext>
-    <button className="add-space" title={t("createSpace")} aria-label={t("createSpace")} aria-expanded={picker?.mode === "create"}
+    <Tooltip label={t("createSpace")}><button className="add-space" aria-label={t("createSpace")} aria-expanded={picker?.mode === "create"}
       onClick={() => setPicker(current => current?.mode === "create" ? null : { mode: "create" })}>
       <PlusIcon size={19} weight="bold" aria-hidden="true" />
-    </button>
+    </button></Tooltip>
     {picker && (picker.mode === "create" || editingSpace) &&
       <SpaceEditor key={picker.mode === "edit" ? picker.spaceId : "new"} space={editingSpace}
         nextIndex={picker.mode === "edit" ? spaces.findIndex(space => space.id === picker.spaceId) : spaces.length}

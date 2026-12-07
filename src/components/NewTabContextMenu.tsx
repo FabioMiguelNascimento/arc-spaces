@@ -8,6 +8,7 @@ import { MenuExpander } from "./MenuExpander";
 import { MenuIcon } from "./MenuIcon";
 import { PositionedMenu } from "./PositionedMenu";
 import { useRestorableTab } from "../hooks/useRestorableTab";
+import { Tooltip } from "./Tooltip";
 
 export function NewTabContextMenu({ position, closing, containers, spaces, activeId, createTab, reopenClosedTab, dismiss }: {
   position: MenuPosition | null; closing: boolean; containers: ContainerIdentity[];
@@ -39,7 +40,7 @@ function NewTabMenu({ position, closing, containers, spaces, activeId, createTab
     </button>
     <div className="menu-divider" />
     <MenuExpander label={<>{vault ? <ContainerGlyph container={vault} /> : <MenuIcon name="container" />}<span className="menu-label">{t("vault")}</span>
-      <span className="menu-choice" title={vault?.name || t("defaultVault")}>{vault?.name || t("defaultVault")}</span></>}>
+      <Tooltip label={vault?.name || t("defaultVault")}><span className="menu-choice">{vault?.name || t("defaultVault")}</span></Tooltip></>}>
         <button role="menuitemradio" aria-checked={!vaultId} onClick={() => setVaultId(undefined)}>
           <MenuIcon name="container" /><span className="menu-option-label">{t("defaultVault")}</span>
           {!vaultId && <CheckIcon className="menu-check" size={15} weight="bold" aria-hidden="true" />}
@@ -52,7 +53,7 @@ function NewTabMenu({ position, closing, containers, spaces, activeId, createTab
         </button>)}
     </MenuExpander>
     <MenuExpander label={<><MenuIcon name="space" /><span className="menu-label">{t("space")}</span>
-      <span className="menu-choice" title={selectedSpace?.title}>{selectedSpace?.title}</span></>}>
+      <Tooltip label={selectedSpace?.title || t("space")}><span className="menu-choice">{selectedSpace?.title}</span></Tooltip></>}>
       {spaces.map((space, index) => <button role="menuitemradio" aria-checked={space.id === selectedSpace?.id}
         key={space.id} onClick={() => setSpaceId(space.id)}>
         <SpaceGlyph icon={space.icon || defaultSpaceIcon(index)} size={16} className={`space-glyph ${space.color}`} />

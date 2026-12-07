@@ -2,10 +2,10 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useAnimatedPresence } from "../hooks/useAnimatedPresence";
 
-type TooltipProps = { label: string; children: ReactNode; placement?: "right" | "top" };
+type TooltipProps = { label: string; children: ReactNode; placement?: "right" | "top"; fill?: boolean; className?: string };
 type TooltipPosition = { left: number; top: number; side: "right" | "left" | "top" };
 
-export function Tooltip({ label, children, placement = "right" }: TooltipProps) {
+export function Tooltip({ label, children, placement = "right", fill = false, className = "" }: TooltipProps) {
   const anchorRef = useRef<HTMLSpanElement>(null);
   const tooltipId = useId();
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -55,7 +55,7 @@ export function Tooltip({ label, children, placement = "right" }: TooltipProps) 
   useEffect(() => () => { if (openTimer.current) clearTimeout(openTimer.current); }, []);
 
   return <>
-    <span ref={anchorRef} className="tooltip-anchor" onMouseEnter={open} onMouseLeave={close} onFocus={open} onBlur={close}>
+    <span ref={anchorRef} className={`tooltip-anchor ${fill ? "tooltip-anchor-fill" : ""} ${className}`} onMouseEnter={open} onMouseLeave={close} onFocus={open} onBlur={close}>
       {children}
     </span>
     {presence.value && position && createPortal(

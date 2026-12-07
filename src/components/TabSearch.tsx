@@ -5,6 +5,7 @@ import { defaultSpaceIcon, SpaceGlyph } from "../lib/spaceIcons";
 import { t } from "../lib/i18n";
 import { searchTabsAcrossSpaces } from "../lib/tabSearch";
 import { FavIcon } from "./TabVisuals";
+import { Tooltip } from "./Tooltip";
 
 export function TabSearch({ tabs, spaces, containers, navigationErrors, onSelect, onClose }: {
   tabs: BrowserTab[]; spaces: Space[]; containers: ContainerIdentity[];
@@ -22,8 +23,7 @@ export function TabSearch({ tabs, spaces, containers, navigationErrors, onSelect
     {!normalized ? <p className="search-empty">{t("searchHint")}</p>
       : !matches.length ? <p className="search-empty">{t("noSearchResults")}</p>
       : <div className="search-results">{matches.map(({ tab, space, spaceIndex }) =>
-        <button key={tab.id} type="button" className="search-result"
-          title={`${tab.title} — ${space?.title || t("allSpaces")}`}
+        <Tooltip key={tab.id} label={`${tab.title} — ${space?.title || t("allSpaces")}`} fill><button type="button" className="search-result"
           onClick={() => { onClose(); onSelect(tab.id, space?.id); }}>
           <FavIcon tab={tab} navigationErrors={navigationErrors}
             container={containers.find(item => item.cookieStoreId === tab.cookieStoreId)} />
@@ -38,6 +38,6 @@ export function TabSearch({ tabs, spaces, containers, navigationErrors, onSelect
               </span>
             </span>
           </span>
-        </button>)}</div>}
+        </button></Tooltip>)}</div>}
   </div>;
 }

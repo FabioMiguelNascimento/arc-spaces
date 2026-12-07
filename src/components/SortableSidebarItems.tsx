@@ -31,17 +31,17 @@ export function SortablePin({ tab, exiting, container, navigationErrors, activat
   return <div ref={setNodeRef} className={`pin-item ${isDragging ? "dragging" : ""} ${suckingTabId === tab.id ? "sucking" : ""}`}
     style={{ transform: CSS.Translate.toString(transform), transition }}>
     <div className={`pin-visual ${exiting ? "tab-exiting" : "tab-entering"}`}>
-    <Tooltip label={description}><button {...attributes} {...listeners} className={`pin ${tab.active ? "active" : ""}`}
+    <Tooltip label={description} fill><button {...attributes} {...listeners} className={`pin ${tab.active ? "active" : ""}`}
       aria-label={description} disabled={exiting}
       onClick={event => { if (event.button === 0) activate(tab.id); }}
       onMouseDown={event => { if (event.button === 1) { event.preventDefault(); event.stopPropagation(); } }}
       onAuxClick={event => { if (event.button === 1) { event.preventDefault(); event.stopPropagation(); closeTab(tab.id); } }}
       onContextMenu={event => openMenu(tab, event)}><FavIcon tab={tab} navigationErrors={navigationErrors} container={container} /></button></Tooltip>
-    {tab.mutedInfo?.muted && <button className="tab-unmute pin-unmute" type="button" disabled={exiting}
-      title={t("unmuteTab")} aria-label={t("unmuteTab")}
+    {tab.mutedInfo?.muted && <Tooltip label={t("unmuteTab")} className="tooltip-anchor-overlay"><button className="tab-unmute pin-unmute" type="button" disabled={exiting}
+      aria-label={t("unmuteTab")}
       onClick={event => { event.stopPropagation(); unmuteTab(tab.id); }}>
       <SpeakerSlashIcon size={13} weight="bold" aria-hidden="true" />
-    </button>}
+    </button></Tooltip>}
     </div>
   </div>;
 }
@@ -57,7 +57,7 @@ export function SortableTab({ tab, exiting, container, navigationErrors, activat
   return <div ref={setNodeRef} className={`tab-sortable ${isDragging ? "dragging" : ""} ${isOver ? "drop-target" : ""} ${suckingTabId === tab.id ? "sucking" : ""}`}
     style={{ transform: CSS.Translate.toString(transform), transition }}>
     <div className={`tab-visual ${exiting ? "tab-exiting" : "tab-entering"}`}>
-    <Tooltip label={description}><button {...attributes} {...listeners} className={`tab-row ${tab.active ? "active" : ""} ${tab.mutedInfo?.muted ? "has-unmute" : ""}`}
+    <Tooltip label={description} fill><button {...attributes} {...listeners} className={`tab-row ${tab.active ? "active" : ""} ${tab.mutedInfo?.muted ? "has-unmute" : ""}`}
       aria-label={description} disabled={exiting}
       onClick={event => { if (event.button === 0) activate(tab.id); }}
       onMouseDown={event => { if (event.button === 1) { event.preventDefault(); event.stopPropagation(); } }}
@@ -65,11 +65,11 @@ export function SortableTab({ tab, exiting, container, navigationErrors, activat
       onContextMenu={event => openMenu(tab, event)}>
       <FavIcon tab={tab} navigationErrors={navigationErrors} container={container} /><span className="tab-title">{tab.title || t("newTab")}</span>
     </button></Tooltip>
-    {tab.mutedInfo?.muted && <button className="tab-unmute" type="button" disabled={exiting}
-      title={t("unmuteTab")} aria-label={t("unmuteTab")}
+    {tab.mutedInfo?.muted && <Tooltip label={t("unmuteTab")} className="tooltip-anchor-overlay"><button className="tab-unmute" type="button" disabled={exiting}
+      aria-label={t("unmuteTab")}
       onClick={event => { event.stopPropagation(); unmuteTab(tab.id); }}>
       <SpeakerSlashIcon size={16} weight="bold" aria-hidden="true" />
-    </button>}
+    </button></Tooltip>}
     </div>
   </div>;
 }
@@ -84,7 +84,7 @@ export function SortableSpace({ space, index, selected, onSelect, onEdit }: {
   });
   return <div ref={setNodeRef} className={`space-sortable ${isDragging ? "dragging" : ""} ${isOver ? "drop-target" : ""}`}
     style={{ transform: CSS.Translate.toString(transform), transition }}>
-    <Tooltip label={space.title} placement="top"><button {...attributes} {...listeners} className={`space-icon ${selected ? "selected" : ""}`}
+    <Tooltip label={space.title} placement="top" fill><button {...attributes} {...listeners} className={`space-icon ${selected ? "selected" : ""}`}
       aria-label={t("spaceNamed", space.title)} aria-pressed={selected}
       onClick={onSelect} onContextMenu={event => { event.preventDefault(); onEdit(); }}>
       <SpaceGlyph icon={space.icon || defaultSpaceIcon(index)} className={`space-glyph ${space.color}`} />
