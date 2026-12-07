@@ -1,0 +1,466 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { BrowserTab, Space } from "../types";
+import type { SpaceColor, SpaceIconId } from "../lib/spaceIcons";
+import { defaultSpaceIcon, isSpaceColor, isSpaceIconId, spaceColorOptions } from "../lib/spaceIcons";
+import { asSpaceTab, currentTabs } from "../lib/tabs";
+import { downloadSpacesBackup, readSpacesBackup } from "../lib/spacesBackup";
+import { t } from "../lib/i18n";
+import { reorderById, reorderSubsetById } from "../lib/reorder";
+
+const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+const TAB_SPACE_KEY = "spacesSidebar.spaceId";
+const WINDOW_SPACES_KEY = "spacesSidebar.windowState";
+const canUseSessionValues = !browser.runtime.id.endsWith("@temporary-addon");
+type WindowSpaces = { spaces: Omit<Space, "tabs">[]; activeId: string };
+type TabAssignment = { spaceId: string; spacePinned: boolean };
+
+function tabAssignment(value: unknown): TabAssignment | undefined {
+  if (typeof value === "string") return { spaceId: value, spacePinned: false };
+  if (value && typeof value === "object" && "spaceId" in value && typeof value.spaceId === "string") {
+    return { spaceId: value.spaceId, spacePinned: "spacePinned" in value && value.spacePinned === true };
+  }
+  return undefined;
+}
+
+function orderedPinIds(tabs: BrowserTab[], space: Space): number[] {
+  const global = tabs.filter(tab => tab.pinned).map(tab => tab.id);
+  const globalIds = new Set(global);
+  const pins = [...global, ...space.tabs.filter(item => item.spacePinned && !globalIds.has(item.id)).map(item => item.id)];
+  if (!space.pinOrder?.length) return pins;
+  const positions = new Map(space.pinOrder.map((id, index) => [id, index]));
+  return pins.sort((a, b) => (positions.get(a) ?? Infinity) - (positions.get(b) ?? Infinity));
+}
+
+function orderedPins(tabs: BrowserTab[], space: Space): BrowserTab[] {
+  const byId = new Map(tabs.map(tab => [tab.id, tab]));
+  return orderedPinIds(tabs, space)
+    .map(id => byId.get(id))
+    .filter((tab): tab is BrowserTab => !!tab);
+}
+
+function tabAboveOrBelow(closingId: number, space: Space, before: BrowserTab[], live: BrowserTab[]): number | undefined {
+  const order = [
+    ...orderedPinIds(before, space),
+    ...space.tabs.filter(tab => !tab.spacePinned).map(tab => tab.id)
+  ];
+  const closingIndex = order.indexOf(closingId);
+  if (closingIndex < 0) return undefined;
+  const liveIds = new Set(live.map(tab => tab.id));
+  return order.slice(0, closingIndex).reverse().find(id => liveIds.has(id))
+    ?? order.slice(closingIndex + 1).find(id => liveIds.has(id));
+}
+
+export function useSpaces() {
+  const [spaces, setSpaces] = useState<Space[]>([]);
+  const [activeId, setActiveId] = useState("");
+  const [tabs, setTabs] = useState<BrowserTab[]>([]);
+  const tabsRef = useRef<BrowserTab[]>([]);
+  const [navigationErrors, setNavigationErrors] = useState<Record<number, string>>({});
+  const [error, setError] = useState("");
+  const spacesRef = useRef<Space[]>([]);
+  const activeRef = useRef("");
+  const keyRef = useRef("");
+  const windowIdRef = useRef<number | null>(null);
+  const assignmentsRef = useRef(new Map<number, string>());
+  const lastActiveTabRef = useRef<number | null>(null);
+  const revisionRef = useRef(0);
+  const writeRef = useRef<Promise<void>>(Promise.resolve());
+
+  const persist = useCallback(async (next: Space[], selected = activeRef.current) => {
+    revisionRef.current += 1;
+    spacesRef.current = next;
+    activeRef.current = selected;
+    setSpaces(next);
+    setActiveId(selected);
+    const windowState: WindowSpaces = {
+      spaces: next.map(({ tabs: _tabs, ...space }) => space),
+      activeId: selected
+    };
+    const assignments = next.flatMap(space => space.tabs.map(tab => [tab.id, {
+      spaceId: space.id,
+      spacePinned: tab.spacePinned === true
+    } as TabAssignment] as const));
+    const changed = assignments.filter(([tabId, assignment]) =>
+      assignmentsRef.current.get(tabId) !== JSON.stringify(assignment));
+    for (const [tabId, assignment] of changed) assignmentsRef.current.set(tabId, JSON.stringify(assignment));
+    const liveIds = new Set(assignments.map(([tabId]) => tabId));
+    for (const tabId of assignmentsRef.current.keys()) if (!liveIds.has(tabId)) assignmentsRef.current.delete(tabId);
+    const write = writeRef.current.catch(() => {}).then(async () => {
+      await Promise.all([
+        browser.storage.local.set({ [keyRef.current]: { spaces: next, activeId: selected } }),
+        ...(canUseSessionValues && windowIdRef.current !== null
+          ? [browser.sessions.setWindowValue(windowIdRef.current, WINDOW_SPACES_KEY, windowState)] : []),
+        ...(canUseSessionValues
+          ? changed.map(([tabId, assignment]) => browser.sessions.setTabValue(tabId, TAB_SPACE_KEY, assignment).catch(() => {})) : [])
+      ]);
+    });
+    writeRef.current = write;
+    await write;
+  }, []);
+
+  const refresh = useCallback(async (): Promise<void> => {
+    if (!keyRef.current) return;
+    const revision = revisionRef.current;
+    const current = await currentTabs();
+    if (revision !== revisionRef.current) return refresh();
+    const live = new Map(current.filter(tab => !tab.pinned).map(tab => [tab.id, tab]));
+    let next = spacesRef.current.map((space, index) => ({
+      ...space,
+      icon: isSpaceIconId(space.icon) ? space.icon : defaultSpaceIcon(index),
+      color: isSpaceColor(space.color) ? space.color : spaceColorOptions[index % spaceColorOptions.length].id,
+      tabs: space.tabs.filter(tab => live.has(tab.id)).map(tab => ({
+        ...asSpaceTab(live.get(tab.id)!),
+        spacePinned: tab.spacePinned
+      }))
+    }));
+    if (!next.length) next = [{ id: makeId(), title: t("primarySpace"), color: spaceColorOptions[0].id, icon: defaultSpaceIcon(0), tabs: [] }];
+    const assigned = new Set(next.flatMap(space => space.tabs.map(tab => tab.id)));
+    const additions = await Promise.all(current.filter(tab => !tab.pinned && !assigned.has(tab.id)).map(async tab => ({
+      tab: asSpaceTab(tab),
+      assignment: canUseSessionValues
+        ? tabAssignment(await browser.sessions.getTabValue(tab.id, TAB_SPACE_KEY).catch(() => undefined))
+        : undefined
+    })));
+    const selected = next.some(space => space.id === activeRef.current) ? activeRef.current : next[0].id;
+    if (additions.length) next = next.map(space => ({
+      ...space,
+      tabs: [...space.tabs, ...additions.filter(item => item.assignment?.spaceId === space.id ||
+        (space.id === selected && !next.some(other => other.id === item.assignment?.spaceId)))
+        .map(item => ({ ...item.tab, spacePinned: item.assignment?.spacePinned }))]
+    }));
+    if (revision !== revisionRef.current) return refresh();
+    tabsRef.current = current;
+    setTabs(current);
+    if (lastActiveTabRef.current === null) lastActiveTabRef.current = current.find(tab => tab.active)?.id ?? null;
+    await persist(next, selected);
+  }, [persist]);
+
+  const createTabInSpace = useCallback(async (spaceId: string) => {
+    const created: BrowserTab = await browser.tabs.create({ windowId: windowIdRef.current, active: true });
+    lastActiveTabRef.current = created.id;
+    const next = spacesRef.current.map(space => space.id === spaceId
+      ? { ...space, tabs: space.tabs.some(tab => tab.id === created.id)
+        ? space.tabs : [...space.tabs, asSpaceTab(created)] }
+      : space);
+    await persist(next, spaceId);
+    return created;
+  }, [persist]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let ready = false;
+    (async () => {
+      const win = await browser.windows.getCurrent();
+      if (cancelled) return;
+      windowIdRef.current = win.id;
+      keyRef.current = `sidebarSpaces:window:${win.id}`;
+      const restoredKey = `sidebarSpaces:uiOnlyRestored:${win.id}`;
+      const stored = await browser.storage.local.get([keyRef.current, restoredKey, "sidebarSpaces", "activeSidebarSpace"]);
+      const saved = stored[keyRef.current];
+      const session = canUseSessionValues
+        ? await browser.sessions.getWindowValue(win.id, WINDOW_SPACES_KEY) as WindowSpaces | undefined
+        : undefined;
+      if (cancelled) return;
+      const initial: Space[] = session?.spaces?.length
+        ? session.spaces.map(space => ({ ...space, tabs: [] }))
+        : saved?.spaces || stored.sidebarSpaces || [];
+      spacesRef.current = initial;
+      activeRef.current = session?.activeId || saved?.activeId || stored.activeSidebarSpace || initial[0]?.id || "";
+      if (!stored[restoredKey]) {
+        // Restore only tabs tracked by this extension; other add-ons may hide their own tabs.
+        const owned = new Set(initial.flatMap(space => space.tabs.map(tab => tab.id)));
+        const hidden = (await currentTabs()).filter(tab => tab.hidden && owned.has(tab.id)).map(tab => tab.id);
+        if (hidden.length) await browser.tabs.show(hidden);
+        await browser.storage.local.set({ [restoredKey]: true });
+      }
+      await refresh();
+      ready = true;
+    })().catch(err => setError(String(err)));
+    const onChange = () => { if (ready) refresh().catch(err => setError(String(err))); };
+    browser.tabs.onCreated.addListener(onChange);
+    browser.tabs.onUpdated.addListener(onChange);
+    browser.tabs.onMoved.addListener(onChange);
+    const onRemoved = (tabId: number, info: { windowId: number; isWindowClosing: boolean }) => {
+      if (!ready || info.isWindowClosing || keyRef.current !== `sidebarSpaces:window:${info.windowId}`) return;
+      const wasActive = lastActiveTabRef.current === tabId;
+      const before = tabsRef.current;
+      const selected = spacesRef.current.find(space => space.tabs.some(tab => tab.id === tabId))
+        ?? spacesRef.current.find(space => space.id === activeRef.current);
+      const sync = async () => {
+        if (wasActive && selected) {
+          const current = await currentTabs();
+          const replacementId = tabAboveOrBelow(tabId, selected, before, current);
+          if (replacementId !== undefined) {
+            lastActiveTabRef.current = replacementId;
+            await browser.tabs.update(replacementId, { active: true });
+          } else {
+            await createTabInSpace(selected.id);
+          }
+        }
+        await refresh();
+      };
+      sync().catch(err => setError(String(err)));
+    };
+    browser.tabs.onRemoved.addListener(onRemoved);
+    const onActivated = ({ tabId, windowId }: { tabId: number; windowId: number }) => {
+      if (!ready || keyRef.current !== `sidebarSpaces:window:${windowId}`) return;
+      const previousId = lastActiveTabRef.current;
+      const selectedAtActivation = activeRef.current;
+      const sync = async () => {
+        // A close can activate a neighboring tab before onRemoved arrives.
+        await new Promise(resolve => setTimeout(resolve, 30));
+        if (cancelled || activeRef.current !== selectedAtActivation) return;
+        const current = await currentTabs();
+        if (!current.some(tab => tab.id === tabId && tab.active) ||
+          (previousId !== null && !current.some(tab => tab.id === previousId))) return;
+        lastActiveTabRef.current = tabId;
+        const owner = spacesRef.current.find(space => space.tabs.some(tab => tab.id === tabId));
+        if (owner && owner.id !== activeRef.current) await persist(spacesRef.current, owner.id);
+        await refresh();
+      };
+      sync().catch(err => setError(String(err)));
+    };
+    browser.tabs.onActivated.addListener(onActivated);
+    return () => {
+      cancelled = true;
+      browser.tabs.onCreated.removeListener(onChange);
+      browser.tabs.onUpdated.removeListener(onChange);
+      browser.tabs.onMoved.removeListener(onChange);
+      browser.tabs.onRemoved.removeListener(onRemoved);
+      browser.tabs.onActivated.removeListener(onActivated);
+    };
+  }, [createTabInSpace, persist, refresh]);
+
+  useEffect(() => {
+    let disposed = false;
+    const onNavigationState = (message: { type?: string; tabId?: number; error?: string | null }) => {
+      if (message.type !== "tab-navigation-state" || message.tabId === undefined) return;
+      setNavigationErrors(previous => {
+        const next = { ...previous };
+        if (message.error) next[message.tabId!] = message.error;
+        else delete next[message.tabId!];
+        return next;
+      });
+    };
+    browser.runtime.onMessage.addListener(onNavigationState);
+    browser.runtime.sendMessage({ type: "get-tab-navigation-errors" })
+      .then((errors: Record<number, string> | undefined) => {
+        if (!disposed && errors) setNavigationErrors(errors);
+      }).catch(() => {});
+    return () => { disposed = true; browser.runtime.onMessage.removeListener(onNavigationState); };
+  }, []);
+
+  async function showSpace(space: Space) {
+    setError("");
+    try {
+      if (space.id !== activeRef.current) await persist(spacesRef.current, space.id);
+    } catch (err) { setError(t("cannotSwitchSpace", String(err))); }
+  }
+
+  async function createSpace(name: string, icon: SpaceIconId, color: SpaceColor) {
+    try {
+      const title = name.trim() || t("spaceNamed", spacesRef.current.length + 1);
+      const space: Space = { id: makeId(), title, color, icon, tabs: [] };
+      await persist([...spacesRef.current, space], space.id);
+    } catch (err) { setError(t("cannotCreateSpace", String(err))); }
+  }
+
+  async function updateSpace(id: string, name: string, icon: SpaceIconId, color: SpaceColor) {
+    try {
+      const next = spacesRef.current.map(space => space.id === id
+        ? { ...space, title: name.trim() || space.title, icon, color } : space);
+      await persist(next);
+    } catch (err) { setError(t("cannotUpdateSpace", String(err))); }
+  }
+
+  async function reorderSpaces(sourceId: string, targetId: string) {
+    try {
+      const next = reorderById(spacesRef.current, sourceId, targetId);
+      if (next !== spacesRef.current) await persist(next);
+    } catch (err) { setError(String(err)); }
+  }
+
+  async function reorderSpaceTabs(sourceId: number, targetId: number, pinned: boolean) {
+    try {
+      const selected = activeRef.current;
+      const next = spacesRef.current.map(space => space.id === selected
+        ? { ...space, tabs: reorderSubsetById(space.tabs, tab => Boolean(tab.spacePinned) === pinned, sourceId, targetId) }
+        : space);
+      await persist(next);
+    } catch (err) { setError(String(err)); }
+  }
+
+  async function reorderPins(sourceId: number, targetId: number) {
+    try {
+      const selected = spacesRef.current.find(space => space.id === activeRef.current);
+      if (!selected) return;
+      const current = await currentTabs();
+      const ordered = orderedPins(current, selected);
+      if (!ordered.some(tab => tab.id === sourceId) || !ordered.some(tab => tab.id === targetId)) return;
+      const nextOrder = reorderById(ordered, sourceId, targetId).map(tab => tab.id);
+      await persist(spacesRef.current.map(space => space.id === selected.id
+        ? { ...space, pinOrder: nextOrder } : space));
+    } catch (err) { setError(String(err)); }
+  }
+
+  async function moveTabToSpace(tabId: number, destination: string) {
+    try {
+      if (!spacesRef.current.some(space => space.id === destination)) return;
+      const tab = (await currentTabs()).find(item => item.id === tabId);
+      if (!tab || tab.pinned) return;
+      const previous = spacesRef.current.flatMap(space => space.tabs).find(item => item.id === tabId);
+      if (!previous || spacesRef.current.find(space => space.tabs.some(item => item.id === tabId))?.id === destination) return;
+      const next = spacesRef.current.map(space => ({
+        ...space,
+        tabs: space.id === destination
+          ? [...space.tabs.filter(item => item.id !== tabId), { ...asSpaceTab(tab), spacePinned: previous.spacePinned }]
+          : space.tabs.filter(item => item.id !== tabId)
+      }));
+      await persist(next, tab.active ? destination : activeRef.current);
+      await refresh();
+    } catch (err) { setError(String(err)); }
+  }
+
+  async function setSpacePinned(tabId: number, pinned: boolean) {
+    try {
+      const selected = activeRef.current;
+      const space = spacesRef.current.find(item => item.id === selected);
+      if (!space?.tabs.some(tab => tab.id === tabId)) return;
+      const next = spacesRef.current.map(item => item.id === selected
+        ? { ...item, tabs: item.tabs.map(tab => tab.id === tabId ? { ...tab, spacePinned: pinned } : tab) }
+        : item);
+      await persist(next);
+    } catch (err) { setError(String(err)); }
+  }
+
+  async function unpinGlobalTab(tabId: number) {
+    try {
+      await browser.tabs.update(tabId, { pinned: false });
+      await refresh();
+    } catch (err) { setError(String(err)); }
+  }
+
+  function exportSpaces() {
+    downloadSpacesBackup(spacesRef.current, activeRef.current);
+  }
+
+  async function importSpaces(file: File) {
+    try {
+      const backup = await readSpacesBackup(file, await currentTabs());
+      await persist(backup.spaces, backup.activeId);
+      await refresh();
+      setError("");
+    } catch (err) { setError(t("cannotImportSpaces", String(err))); }
+  }
+
+  async function newTab(cookieStoreId?: string, spaceId?: string) {
+    const previousId = activeRef.current;
+    let selectedForCreation = false;
+    let tabCreated = false;
+    try {
+      const destination = spacesRef.current.find(space => space.id === spaceId)
+        || spacesRef.current.find(space => space.id === activeRef.current)
+        || spacesRef.current[0];
+      if (destination && destination.id !== activeRef.current) {
+        selectedForCreation = true;
+        await persist(spacesRef.current, destination.id);
+      }
+      const created: BrowserTab = await browser.tabs.create(cookieStoreId ? { cookieStoreId } : {});
+      tabCreated = true;
+      lastActiveTabRef.current = created.id;
+      if (destination) {
+        const next = spacesRef.current.map(space => ({
+          ...space,
+          tabs: space.id === destination.id
+            ? [...space.tabs.filter(tab => tab.id !== created.id), asSpaceTab(created)]
+            : space.tabs.filter(tab => tab.id !== created.id)
+        }));
+        await persist(next, destination.id);
+      }
+      await refresh();
+    } catch (err) {
+      if (selectedForCreation && !tabCreated) await persist(spacesRef.current, previousId).catch(() => {});
+      setError(t("cannotCreateTab", String(err)));
+    }
+  }
+
+  async function closeTab(id: number) {
+    try {
+      const current = await currentTabs();
+      const closing = current.find(tab => tab.id === id);
+      const selected = spacesRef.current.find(space => space.tabs.some(tab => tab.id === id))
+        ?? spacesRef.current.find(space => space.id === activeRef.current);
+      if (closing?.active && selected) {
+        const replacementId = tabAboveOrBelow(id, selected, current, current.filter(tab => tab.id !== id));
+        if (replacementId !== undefined) {
+          lastActiveTabRef.current = replacementId;
+          await browser.tabs.update(replacementId, { active: true });
+        } else {
+          await createTabInSpace(selected.id);
+        }
+      }
+      await browser.tabs.remove(id);
+      await refresh();
+    }
+    catch (err) { setError(String(err)); }
+  }
+
+  async function activateTab(id: number) {
+    try { await browser.tabs.update(id, { active: true }); }
+    catch (err) { setError(String(err)); }
+  }
+
+  async function unmuteTab(id: number) {
+    try {
+      await browser.tabs.update(id, { muted: false });
+      await refresh();
+    } catch (err) { setError(String(err)); }
+  }
+
+  async function menuAction(action: string, tab: BrowserTab) {
+    try {
+      if (action === "close") { await closeTab(tab.id); return; }
+      if (action === "reload") await browser.tabs.reload(tab.id);
+      if (action === "duplicate") await browser.tabs.duplicate(tab.id);
+      if (action === "pin") {
+        const live = (await currentTabs()).find(item => item.id === tab.id);
+        if (!live) return;
+        await browser.tabs.update(tab.id, { pinned: !live.pinned });
+      }
+      if (action === "pin-space") {
+        const next = spacesRef.current.map(space => space.id === activeRef.current
+          ? { ...space, tabs: space.tabs.map(item => item.id === tab.id
+            ? { ...item, spacePinned: !item.spacePinned } : item) }
+          : space);
+        await persist(next);
+      }
+      if (action === "mute") {
+        const live = (await currentTabs()).find(item => item.id === tab.id);
+        if (!live) return;
+        await browser.tabs.update(tab.id, { muted: !live.mutedInfo?.muted });
+      }
+      if (action === "bookmark") {
+        const matches: Array<{ id: string }> = await browser.bookmarks.search({ url: tab.url });
+        if (matches.length) await Promise.all(matches.map(item => browser.bookmarks.remove(item.id)));
+        else await browser.bookmarks.create({ title: tab.title, url: tab.url });
+      }
+      if (action.startsWith("container:")) {
+        if (!/^https?:\/\//i.test(tab.url)) throw new Error(t("cannotOpenInContainer"));
+        await browser.tabs.create({ url: tab.url, cookieStoreId: action.slice(10) });
+      }
+      if (action.startsWith("move:")) { await moveTabToSpace(tab.id, action.slice(5)); return; }
+      await refresh();
+    } catch (err) { setError(String(err)); }
+  }
+
+  const activeSpace = spaces.find(space => space.id === activeId);
+  const pinned = activeSpace ? orderedPins(tabs, activeSpace) : [];
+  const visibleTabs = (activeSpace?.tabs || [])
+    .filter(item => !item.spacePinned)
+    .map(item => tabs.find(tab => tab.id === item.id))
+    .filter((tab): tab is BrowserTab => !!tab);
+  return { spaces, activeId, tabs, pinned, visibleTabs, navigationErrors, error, setError,
+    showSpace, createSpace, updateSpace, reorderSpaces, reorderSpaceTabs, reorderPins,
+    moveTabToSpace, setSpacePinned, unpinGlobalTab,
+    exportSpaces, importSpaces, newTab, closeTab, unmuteTab, activateTab, menuAction };
+}

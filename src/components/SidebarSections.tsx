@@ -1,0 +1,99 @@
+import { useState } from "react";
+import type { CSSProperties, MouseEvent } from "react";
+import { SortableContext, horizontalListSortingStrategy, rectSortingStrategy, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { useDroppable } from "@dnd-kit/core";
+import { CaretDownIcon, PlusIcon } from "@phosphor-icons/react";
+import type { BrowserTab, ContainerIdentity, Space } from "../types";
+import type { SpaceColor, SpaceIconId } from "../lib/spaceIcons";
+import { globalPinDragId, spaceDragId, spacePinDragId, tabDragId } from "../lib/dragIds";
+import { t } from "../lib/i18n";
+import { useAnimatedTabs } from "../hooks/useAnimatedTabs";
+import { SpaceEditor } from "./SpaceEditor";
+import { SortablePin, SortableSpace, SortableTab } from "./SortableSidebarItems";
+
+type OpenMenu = (tab: BrowserTab, event: MouseEvent<HTMLButtonElement>) => void;
+
+export function PinnedHeader({ tabs, containers, navigationErrors, activate, closeTab, unmuteTab, openMenu }: {
+  tabs: BrowserTab[]; containers: ContainerIdentity[]; navigationErrors: Record<number, string>;
+  activate: (id: number) => void; closeTab: (id: number) => void; unmuteTab: (id: number) => void; openMenu: OpenMenu;
+}) {
+  const renderedTabs = useAnimatedTabs(tabs);
+  const pinDrop = useDroppable({ id: "pin-zone", data: { kind: "pin-zone", label: t("pinnedTabs") }, disabled: renderedTabs.length > 0 });
+  const rows = Math.max(1, Math.ceil(renderedTabs.length / 5));
+  const columns = Math.max(1, Math.ceil(renderedTabs.length / rows));
+  const renderPin = ({ tab, exiting }: (typeof renderedTabs)[number]) =>
+    <SortablePin key={tab.id} tab={tab} exiting={exiting}
+      container={containers.find(item => item.cookieStoreId === tab.cookieStoreId)}
+      navigationErrors={navigationErrors} activate={activate} closeTab={closeTab} unmuteTab={unmuteTab} openMenu={openMenu} />;
+  return <header className="pinned-header" aria-label={t("pinnedTabs")}>
+    <div ref={pinDrop.setNodeRef} className={`pin-group ${renderedTabs.length > 5 ? "wrapped" : ""} ${pinDrop.isOver ? "drop-target" : ""}`}
+      style={{ "--pin-basis": `calc(${100 / columns}% - 1px)` } as CSSProperties}>
+    <SortableContext items={renderedTabs.map(item => item.tab.pinned ? globalPinDragId(item.tab.id) : spacePinDragId(item.tab.id))} strategy={rectSortingStrategy}>
+      {renderedTabs.map(renderPin)}
+    </SortableContext>
+    {!renderedTabs.length && <span className="pin-empty">{t("pinnedEmpty")}</span>}
+  </div></header>;
+}
+
+export function TabContent({ tabs, containers, navigationErrors, createTab, closeTab, unmuteTab, activate, openMenu, openNewTabMenu }: {
+  tabs: BrowserTab[]; containers: ContainerIdentity[]; navigationErrors: Record<number, string>;
+  createTab: () => void; closeTab: (id: number) => void; unmuteTab: (id: number) => void; activate: (id: number) => void;
+  openMenu: OpenMenu; openNewTabMenu: (event: MouseEvent<HTMLButtonElement>) => void;
+}) {
+  const renderedTabs = useAnimatedTabs(tabs);
+  const tabDrop = useDroppable({ id: "tab-zone", data: { kind: "tab-zone", label: t("currentSpaceTabs") }, disabled: renderedTabs.length > 0 });
+  return <section ref={tabDrop.setNodeRef} className={`tab-content ${tabDrop.isOver ? "drop-target" : ""}`} aria-label={t("currentSpaceTabs")}
+    onDoubleClick={event => {
+      if (event.target === event.currentTarget ||
+        (event.target instanceof HTMLElement && event.target.classList.contains("tab-list"))) createTab();
+    }}>
+    <div className="new-tab-row">
+    <button className="new-tab" onClick={createTab} onContextMenu={openNewTabMenu}
+        title={t("newTabHint")}><PlusIcon size={20} weight="bold" aria-hidden="true" /> {t("newTab")}</button>
+      <button className="new-tab-picker" title={t("chooseNewTab")} aria-label={t("chooseNewTab")}
+        onClick={event => { event.stopPropagation(); openNewTabMenu(event); }}><CaretDownIcon size={16} weight="bold" aria-hidden="true" /></button>
+    </div>
+    <SortableContext items={renderedTabs.map(item => tabDragId(item.tab.id))} strategy={verticalListSortingStrategy}>
+      <div className="tab-list">{renderedTabs.map(({ tab, exiting }) =>
+        <SortableTab key={tab.id} tab={tab} exiting={exiting}
+          container={containers.find(item => item.cookieStoreId === tab.cookieStoreId)}
+          navigationErrors={navigationErrors} activate={activate} closeTab={closeTab} unmuteTab={unmuteTab} openMenu={openMenu} />
+      )}</div>
+    </SortableContext>
+  </section>;
+}
+
+type SpacePicker = { mode: "create" } | { mode: "edit"; spaceId: string };
+
+export function SpacesFooter({ spaces, activeId, createSpace, updateSpace, selectSpace, exportSpaces, importSpaces }: {
+  spaces: Space[]; activeId: string;
+  createSpace: (name: string, icon: SpaceIconId, color: SpaceColor) => Promise<void>;
+  updateSpace: (id: string, name: string, icon: SpaceIconId, color: SpaceColor) => Promise<void>;
+  selectSpace: (space: Space) => void;
+  exportSpaces: () => void; importSpaces: (file: File) => void;
+}) {
+  const [picker, setPicker] = useState<SpacePicker | null>(null);
+  const editingSpace = picker?.mode === "edit" ? spaces.find(space => space.id === picker.spaceId) : undefined;
+  return <footer className="space-footer">
+    <SortableContext items={spaces.map(space => spaceDragId(space.id))} strategy={horizontalListSortingStrategy}>
+      <div className="space-strip" aria-label="Spaces">{spaces.map((space, index) =>
+        <SortableSpace key={space.id} space={space} index={index} selected={space.id === activeId}
+          onSelect={() => { setPicker(null); selectSpace(space); }}
+          onEdit={() => setPicker({ mode: "edit", spaceId: space.id })} />
+      )}</div>
+    </SortableContext>
+    <button className="add-space" title={t("createSpace")} aria-label={t("createSpace")} aria-expanded={picker?.mode === "create"}
+      onClick={() => setPicker(current => current?.mode === "create" ? null : { mode: "create" })}>
+      <PlusIcon size={19} weight="bold" aria-hidden="true" />
+    </button>
+    {picker && (picker.mode === "create" || editingSpace) &&
+      <SpaceEditor key={picker.mode === "edit" ? picker.spaceId : "new"} space={editingSpace}
+        nextIndex={picker.mode === "edit" ? spaces.findIndex(space => space.id === picker.spaceId) : spaces.length}
+        onClose={() => setPicker(null)}
+        onSubmit={(name, icon, color) => {
+          if (picker.mode === "edit") void updateSpace(picker.spaceId, name, icon, color);
+          else void createSpace(name, icon, color);
+          setPicker(null);
+        }} exportSpaces={exportSpaces} importSpaces={importSpaces} />}
+  </footer>;
+}
