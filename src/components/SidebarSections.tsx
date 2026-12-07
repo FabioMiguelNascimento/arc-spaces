@@ -81,13 +81,15 @@ export function TabContent({ tabs, allTabs, spaces, containers, navigationErrors
 
 type SpacePicker = { mode: "create" } | { mode: "edit"; spaceId: string };
 
-export function SpacesFooter({ spaces, activeId, createSpace, updateSpace, deleteSpace, selectSpace, exportSpaces, importSpaces }: {
+export function SpacesFooter({ spaces, activeId, createSpace, updateSpace, deleteSpace, duplicateSpace, closeSpaceTabs, selectSpace, exportSpaces, exportCurrentSpace, importSpaces }: {
   spaces: Space[]; activeId: string;
   createSpace: (name: string, icon: SpaceIconId, color: SpaceColor) => Promise<void>;
   updateSpace: (id: string, name: string, icon: SpaceIconId, color: SpaceColor) => Promise<void>;
   deleteSpace: (id: string) => Promise<void>;
+  duplicateSpace: (id: string) => Promise<void>;
+  closeSpaceTabs: (id: string) => Promise<void>;
   selectSpace: (space: Space) => void;
-  exportSpaces: () => void; importSpaces: (file: File) => void;
+  exportSpaces: () => void; exportCurrentSpace: (space: Space) => void; importSpaces: (file: File) => void;
 }) {
   const [picker, setPicker] = useState<SpacePicker | null>(null);
   const editingSpace = picker?.mode === "edit" ? spaces.find(space => space.id === picker.spaceId) : undefined;
@@ -111,7 +113,10 @@ export function SpacesFooter({ spaces, activeId, createSpace, updateSpace, delet
           if (picker.mode === "edit") void updateSpace(picker.spaceId, name, icon, color);
           else void createSpace(name, icon, color);
           setPicker(null);
-        }} exportSpaces={exportSpaces} importSpaces={importSpaces} canDelete={spaces.length > 1}
-        onDelete={() => { if (picker.mode === "edit") void deleteSpace(picker.spaceId); setPicker(null); }} />}
+        }} exportSpaces={exportSpaces} exportCurrentSpace={() => editingSpace && exportCurrentSpace(editingSpace)}
+        importSpaces={importSpaces} canDelete={spaces.length > 1}
+        onDelete={() => { if (picker.mode === "edit") void deleteSpace(picker.spaceId); setPicker(null); }}
+        onDuplicate={() => { if (picker.mode === "edit") void duplicateSpace(picker.spaceId); setPicker(null); }}
+        onCloseTabs={() => { if (picker.mode === "edit") void closeSpaceTabs(picker.spaceId); setPicker(null); }} />}
   </footer>;
 }

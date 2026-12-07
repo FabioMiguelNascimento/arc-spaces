@@ -3,7 +3,7 @@ import type { BrowserTab, Space } from "../types";
 import type { SpaceColor, SpaceIconId } from "../lib/spaceIcons";
 import { defaultSpaceIcon, isSpaceColor, isSpaceIconId, spaceColorOptions } from "../lib/spaceIcons";
 import { asSpaceTab, currentTabs } from "../lib/tabs";
-import { downloadSpacesBackup, readSpacesBackup } from "../lib/spacesBackup";
+import { downloadSpaceBackup, downloadSpacesBackup, readSpacesBackup } from "../lib/spacesBackup";
 import { t } from "../lib/i18n";
 import { reorderById, reorderSubsetById } from "../lib/reorder";
 import { attachPinKeys } from "../lib/tabIdentity";
@@ -55,6 +55,7 @@ export function useSpaces() {
   const lastActiveTabRef = useRef<number | null>(null);
   const revisionRef = useRef(0);
   const writeRef = useRef<Promise<void>>(Promise.resolve());
+  const suppressReplacementRef = useRef(false);
 
   const persist = useCallback(async (next: Space[], selected = activeRef.current) => {
     revisionRef.current += 1;
@@ -186,7 +187,7 @@ export function useSpaces() {
       const selected = spacesRef.current.find(space => space.tabs.some(tab => tab.id === tabId))
         ?? spacesRef.current.find(space => space.id === activeRef.current);
       const sync = async () => {
-        if (wasActive && selected) {
+        if (!suppressReplacementRef.current && wasActive && selected) {
           const current = await currentTabs();
           const replacementId = tabAboveOrBelow(tabId, selected, before, current);
           if (replacementId !== undefined) {
@@ -196,7 +197,7 @@ export function useSpaces() {
             await createTabInSpace(selected.id);
           }
         }
-        await refresh();
+        if (!suppressReplacementRef.current) await refresh();
       };
       sync().catch(err => setError(String(err)));
     };
@@ -291,6 +292,68 @@ export function useSpaces() {
     } catch (err) { setError(String(err)); }
   }
 
+  async function duplicateSpace(id: string) {
+    try {
+      const source = spacesRef.current.find(space => space.id === id);
+      if (!source) return;
+      const createdIds: number[] = [];
+      const duplicatedTabs = [];
+      try {
+        for (const item of source.tabs) {
+          const duplicated = await browser.tabs.duplicate(item.id, { active: false });
+          createdIds.push(duplicated.id);
+          duplicatedTabs.push({ ...asSpaceTab(duplicated), spacePinned: item.spacePinned });
+        }
+      } catch (error) {
+        if (createdIds.length) await browser.tabs.remove(createdIds).catch(() => {});
+        throw error;
+      }
+      const duplicate: Space = {
+        id: makeId(), title: `${source.title} ${t("copySuffix")}`,
+        color: source.color, icon: source.icon, tabs: duplicatedTabs
+      };
+      const previousSpaces = spacesRef.current;
+      await persist([...previousSpaces, duplicate], duplicate.id);
+      await refresh();
+      undoState.offer(t("spaceDuplicated"), async () => {
+        await browser.tabs.remove(createdIds).catch(() => {});
+        await persist(previousSpaces, activeRef.current);
+        await refresh();
+      });
+    } catch (err) { setError(String(err)); }
+  }
+
+  async function closeSpaceTabs(id: string) {
+    try {
+      const source = spacesRef.current.find(space => space.id === id);
+      if (!source) return;
+      const current = await currentTabs();
+      const ids = new Set(source.tabs.map(tab => tab.id));
+      const closeIds = current.filter(tab => ids.has(tab.id)).map(tab => tab.id);
+      if (!closeIds.length) return;
+      const previousSpaces = spacesRef.current;
+      const previousActive = activeRef.current;
+      suppressReplacementRef.current = true;
+      try { await browser.tabs.remove(closeIds); }
+      finally { suppressReplacementRef.current = false; }
+      await refresh();
+      undoState.offer(t("spaceTabsClosed"), async () => {
+        const currentSource = spacesRef.current.find(space => space.id === id);
+        const currentIds = currentSource?.tabs.map(tab => tab.id) || [];
+        if (currentIds.length) await browser.tabs.remove(currentIds).catch(() => {});
+        const restoredTabs: Space["tabs"] = [];
+        for (const item of source.tabs) {
+          const options = item.url && !/^about:newtab$/i.test(item.url) ? { url: item.url, active: false } : { active: false };
+          const restored = await browser.tabs.create(options);
+          restoredTabs.push({ ...asSpaceTab(restored), spacePinned: item.spacePinned });
+        }
+        const restoredSpaces = previousSpaces.map(space => space.id === id ? { ...space, tabs: restoredTabs } : space);
+        await persist(restoredSpaces, previousActive);
+        await refresh();
+      });
+    } catch (err) { setError(String(err)); }
+  }
+
   async function reorderSpaces(sourceId: string, targetId: string) {
     try {
       const next = reorderById(spacesRef.current, sourceId, targetId);
@@ -375,6 +438,10 @@ export function useSpaces() {
 
   function exportSpaces() {
     downloadSpacesBackup(spacesRef.current, activeRef.current);
+  }
+
+  function exportCurrentSpace(space: Space) {
+    downloadSpaceBackup(space);
   }
 
   async function importSpaces(file: File) {
@@ -542,7 +609,7 @@ export function useSpaces() {
     .filter((tab): tab is BrowserTab => !!tab);
   return { spaces, activeId, tabs, pinned, visibleTabs, navigationErrors, error, setError, loading,
     undoNotice: undoState.notice, undo: undoState.undo, dismissUndo: undoState.clear,
-    showSpace, createSpace, updateSpace, deleteSpace, reorderSpaces, reorderSpaceTabs, reorderPins,
+    showSpace, createSpace, updateSpace, deleteSpace, duplicateSpace, closeSpaceTabs, reorderSpaces, reorderSpaceTabs, reorderPins,
     moveTabToSpace, setSpacePinned, unpinGlobalTab,
-    exportSpaces, importSpaces, newTab, closeTab, unmuteTab, activateTab, openSearchResult, reopenClosedTab, menuAction };
+    exportSpaces, exportCurrentSpace, importSpaces, newTab, closeTab, unmuteTab, activateTab, openSearchResult, reopenClosedTab, menuAction };
 }

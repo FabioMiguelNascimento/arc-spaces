@@ -17,6 +17,10 @@ export function downloadSpacesBackup(spaces: Space[], activeId: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+export function downloadSpaceBackup(space: Space) {
+  downloadSpacesBackup([space], space.id);
+}
+
 export async function readSpacesBackup(file: File, currentTabs: BrowserTab[]) {
   const backup: unknown = JSON.parse(await file.text());
   if (!backup || typeof backup !== "object" || !("version" in backup) || backup.version !== 1 ||

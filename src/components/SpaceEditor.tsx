@@ -1,16 +1,16 @@
 import { useRef, useState } from "react";
-import { CheckIcon, DownloadSimpleIcon, PlusIcon, TrashIcon, UploadSimpleIcon, XIcon } from "@phosphor-icons/react";
+import { CheckIcon, CopyIcon, DownloadSimpleIcon, PlusIcon, TrashIcon, UploadSimpleIcon, XIcon } from "@phosphor-icons/react";
 import type { Space } from "../types";
 import type { SpaceColor, SpaceIconId } from "../lib/spaceIcons";
 import { defaultSpaceIcon, spaceColorOptions, spaceIconOptions, SpaceGlyph } from "../lib/spaceIcons";
 import { t } from "../lib/i18n";
 
-export function SpaceEditor({ space, nextIndex, onSubmit, onClose, exportSpaces, importSpaces, canDelete, onDelete }: {
+export function SpaceEditor({ space, nextIndex, onSubmit, onClose, exportSpaces, exportCurrentSpace, importSpaces, canDelete, onDelete, onDuplicate, onCloseTabs }: {
   space?: Space;
   nextIndex: number;
   onSubmit: (name: string, icon: SpaceIconId, color: SpaceColor) => void;
   onClose: () => void;
-  exportSpaces: () => void; canDelete: boolean; onDelete: () => void;
+  exportSpaces: () => void; exportCurrentSpace: () => void; canDelete: boolean; onDelete: () => void; onDuplicate: () => void; onCloseTabs: () => void;
   importSpaces: (file: File) => void;
 }) {
   const [name, setName] = useState(space?.title || "");
@@ -47,9 +47,16 @@ export function SpaceEditor({ space, nextIndex, onSubmit, onClose, exportSpaces,
       {space ? <CheckIcon size={16} weight="bold" aria-hidden="true" /> : <PlusIcon size={16} weight="bold" aria-hidden="true" />}
       {space ? t("save") : t("createSpace")}
     </button>
+    {space && <div className="space-transfer">
+      <button type="button" onClick={exportCurrentSpace}><DownloadSimpleIcon size={16} weight="bold" aria-hidden="true" />{t("exportSpace")}</button>
+      <button type="button" onClick={onDuplicate}><CopyIcon size={16} weight="bold" aria-hidden="true" />{t("duplicateSpace")}</button>
+    </div>}
     {space && canDelete && <button type="button" className="space-delete" onClick={() => {
       if (window.confirm(t("confirmDeleteSpace"))) onDelete();
     }}><TrashIcon size={16} weight="bold" aria-hidden="true" />{t("deleteSpace")}</button>}
+    {space && <button type="button" className="space-delete" onClick={() => {
+      if (window.confirm(t("confirmCloseSpaceTabs"))) onCloseTabs();
+    }}><TrashIcon size={16} weight="bold" aria-hidden="true" />{t("closeSpaceTabs")}</button>}
     {!space && <div className="space-transfer">
       <button type="button" onClick={exportSpaces}><DownloadSimpleIcon size={16} weight="bold" aria-hidden="true" />{t("export")}</button>
       <button type="button" onClick={() => importInput.current?.click()}><UploadSimpleIcon size={16} weight="bold" aria-hidden="true" />{t("import")}</button>
