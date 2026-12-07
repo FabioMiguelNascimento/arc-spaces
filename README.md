@@ -6,7 +6,7 @@ Arraste abas para mudar sua ordem, solte uma aba sobre um Space para movê-la e 
 
 A lupa busca abas por título ou URL em todos os Spaces. O menu de uma aba oferece a opção de reabrir a última aba fechada na janela atual. Na versão assinada, a ordem dos pins é associada às abas restauradas mesmo quando o Firefox altera seus IDs.
 
-Atalhos na sidebar: `Ctrl/Cmd+K` busca abas, `Ctrl/Cmd+T` cria uma aba, `Ctrl/Cmd+W` fecha a aba ativa, `Ctrl/Cmd+Shift+T` reabre uma aba fechada e `Alt+←/→` troca de Space. Ações como fechar, mover, fixar e alterar favoritos oferecem desfazer por alguns segundos.
+Atalhos na sidebar: `Ctrl/Cmd+K` busca abas, `Ctrl/Cmd+T` cria uma aba, `Ctrl/Cmd+W` fecha a aba ativa, `Ctrl/Cmd+Shift+T` reabre uma aba fechada e `Alt+←/→` troca de Space. Ações como fechar, mover, fixar, alterar favoritos e excluir Space oferecem desfazer por alguns segundos.
 
 ## Desenvolvimento
 

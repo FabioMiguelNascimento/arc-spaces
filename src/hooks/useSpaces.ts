@@ -273,6 +273,24 @@ export function useSpaces() {
     } catch (err) { setError(t("cannotUpdateSpace", String(err))); }
   }
 
+  async function deleteSpace(id: string) {
+    try {
+      const previousSpaces = spacesRef.current;
+      const previousActive = activeRef.current;
+      if (previousSpaces.length <= 1) return;
+      const index = previousSpaces.findIndex(space => space.id === id);
+      if (index < 0) return;
+      const destination = previousSpaces[index - 1] || previousSpaces[index + 1];
+      const source = previousSpaces[index];
+      const next = previousSpaces.filter(space => space.id !== id).map(space => space.id === destination.id
+        ? { ...space, tabs: [...space.tabs, ...source.tabs.filter(sourceTab => !space.tabs.some(tab => tab.id === sourceTab.id))] }
+        : space);
+      const selected = activeRef.current === id ? destination.id : activeRef.current;
+      await persist(next, selected);
+      undoState.offer(t("spaceDeleted"), async () => { await persist(previousSpaces, previousActive); });
+    } catch (err) { setError(String(err)); }
+  }
+
   async function reorderSpaces(sourceId: string, targetId: string) {
     try {
       const next = reorderById(spacesRef.current, sourceId, targetId);
@@ -524,7 +542,7 @@ export function useSpaces() {
     .filter((tab): tab is BrowserTab => !!tab);
   return { spaces, activeId, tabs, pinned, visibleTabs, navigationErrors, error, setError, loading,
     undoNotice: undoState.notice, undo: undoState.undo, dismissUndo: undoState.clear,
-    showSpace, createSpace, updateSpace, reorderSpaces, reorderSpaceTabs, reorderPins,
+    showSpace, createSpace, updateSpace, deleteSpace, reorderSpaces, reorderSpaceTabs, reorderPins,
     moveTabToSpace, setSpacePinned, unpinGlobalTab,
     exportSpaces, importSpaces, newTab, closeTab, unmuteTab, activateTab, openSearchResult, reopenClosedTab, menuAction };
 }

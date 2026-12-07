@@ -16,7 +16,7 @@ export default function App() {
   const containers = useContainers();
   const { spaces, activeId, tabs, pinned, visibleTabs, navigationErrors, error, setError, loading,
     undoNotice, undo, dismissUndo,
-    showSpace, createSpace, updateSpace, reorderSpaces, reorderSpaceTabs, reorderPins,
+    showSpace, createSpace, updateSpace, deleteSpace, reorderSpaces, reorderSpaceTabs, reorderPins,
     moveTabToSpace, setSpacePinned, unpinGlobalTab,
     exportSpaces, importSpaces, newTab, closeTab, unmuteTab, activateTab, openSearchResult, reopenClosedTab, menuAction } = useSpaces();
   const tabMenu = useAnimatedPresence<TabMenu>();
@@ -99,7 +99,7 @@ export default function App() {
     <TabContent tabs={visibleTabs} allTabs={tabs} spaces={spaces} containers={containers} navigationErrors={navigationErrors}
       createTab={() => newTab()} closeTab={closeTab} unmuteTab={unmuteTab} activate={activateTab} openSearchResult={openSearchResult} openMenu={openMenu}
       openNewTabMenu={openNewTabMenu} newTabMenuOpen={newTabMenu.value !== null && !newTabMenu.closing} />
-    <SpacesFooter spaces={spaces} activeId={activeId} createSpace={createSpace} updateSpace={updateSpace} selectSpace={showSpace}
+    <SpacesFooter spaces={spaces} activeId={activeId} createSpace={createSpace} updateSpace={updateSpace} deleteSpace={deleteSpace} selectSpace={showSpace}
       exportSpaces={exportSpaces} importSpaces={importSpaces} />
     <TabContextMenu menu={tabMenu.value} closing={tabMenu.closing} tabs={tabs} spaces={spaces} containers={containers} activeId={activeId}
       action={(action, tab) => { tabMenu.hide(); menuAction(action, tab); }} />

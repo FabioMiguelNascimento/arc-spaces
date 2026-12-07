@@ -81,10 +81,11 @@ export function TabContent({ tabs, allTabs, spaces, containers, navigationErrors
 
 type SpacePicker = { mode: "create" } | { mode: "edit"; spaceId: string };
 
-export function SpacesFooter({ spaces, activeId, createSpace, updateSpace, selectSpace, exportSpaces, importSpaces }: {
+export function SpacesFooter({ spaces, activeId, createSpace, updateSpace, deleteSpace, selectSpace, exportSpaces, importSpaces }: {
   spaces: Space[]; activeId: string;
   createSpace: (name: string, icon: SpaceIconId, color: SpaceColor) => Promise<void>;
   updateSpace: (id: string, name: string, icon: SpaceIconId, color: SpaceColor) => Promise<void>;
+  deleteSpace: (id: string) => Promise<void>;
   selectSpace: (space: Space) => void;
   exportSpaces: () => void; importSpaces: (file: File) => void;
 }) {
@@ -110,6 +111,7 @@ export function SpacesFooter({ spaces, activeId, createSpace, updateSpace, selec
           if (picker.mode === "edit") void updateSpace(picker.spaceId, name, icon, color);
           else void createSpace(name, icon, color);
           setPicker(null);
-        }} exportSpaces={exportSpaces} importSpaces={importSpaces} />}
+        }} exportSpaces={exportSpaces} importSpaces={importSpaces} canDelete={spaces.length > 1}
+        onDelete={() => { if (picker.mode === "edit") void deleteSpace(picker.spaceId); setPicker(null); }} />}
   </footer>;
 }

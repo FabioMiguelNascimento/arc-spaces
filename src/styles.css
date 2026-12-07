@@ -144,6 +144,8 @@ body.sidebar-drag-active, body.sidebar-drag-active * { cursor: grabbing !importa
 .space-choice:focus-visible, .space-color-choice:focus-visible { position: relative; z-index: 1; outline: 2px solid var(--fg); outline-offset: -2px; }
 .space-submit { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 8px; border: 1px solid var(--border); border-radius: 7px; color: var(--selected-fg); background: var(--selected); font-size: 12px; }
 .space-submit:hover { filter: brightness(1.08); }
+.space-delete { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 32px; padding: 7px; border: 1px solid color-mix(in srgb, #c93246 45%, var(--border)); border-radius: 7px; color: light-dark(#b42335, #ff9c9c); background: transparent; font-size: 11px; }
+.space-delete:hover { background: color-mix(in srgb, #c93246 12%, transparent); }
 .space-transfer { display: flex; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
 .space-transfer button { display: flex; align-items: center; justify-content: center; gap: 6px; flex: 1; padding: 7px; border: 1px solid var(--border); border-radius: 7px; color: var(--fg); background: var(--surface); font-size: 11px; }
 .space-transfer button:hover { background: var(--hover); }
