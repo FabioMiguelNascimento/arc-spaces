@@ -1,0 +1,6 @@
+{
+  "extensionName": { "message": "Spaces Sidebar" },
+  "extensionDescription": { "message": "Organize browser tabs into Spaces without closing them." },
+  "sidebarTitle": { "message": "Spaces" },
+  "toggleSpaces": { "message": "Open or close Spaces" }
+}

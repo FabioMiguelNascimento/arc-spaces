@@ -1,0 +1,30 @@
+{
+  "manifest_version": 2,
+  "name": "__MSG_extensionName__",
+  "version": "0.1.0",
+  "default_locale": "en_US",
+  "description": "__MSG_extensionDescription__",
+  "permissions": ["tabs", "tabHide", "storage", "sessions", "theme", "webNavigation", "contextualIdentities", "cookies", "bookmarks"],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "24c217fc1d4acac56e77b596e20529bd179c35a8@temporary-addon",
+      "strict_min_version": "142.0",
+      "data_collection_permissions": { "required": ["none"] }
+    }
+  },
+  "sidebar_action": {
+    "default_title": "__MSG_sidebarTitle__",
+    "default_panel": "index.html",
+    "open_at_install": false
+  },
+  "browser_action": {
+    "default_title": "__MSG_toggleSpaces__",
+    "default_icon": "icon.svg"
+  },
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "icons": {
+    "48": "icon.svg"
+  }
+}

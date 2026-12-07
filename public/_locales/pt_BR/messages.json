@@ -1,0 +1,6 @@
+{
+  "extensionName": { "message": "Spaces Sidebar" },
+  "extensionDescription": { "message": "Organize abas em Spaces sem fechá-las." },
+  "sidebarTitle": { "message": "Spaces" },
+  "toggleSpaces": { "message": "Abrir ou fechar Spaces" }
+}
