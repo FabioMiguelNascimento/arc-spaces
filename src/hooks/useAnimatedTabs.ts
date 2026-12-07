@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { BrowserTab } from "../types";
+import { MOTION_MS } from "../lib/motion";
 
 type AnimatedTab = { tab: BrowserTab; exiting: boolean };
-const EXIT_MS = 190;
 
 export function useAnimatedTabs(tabs: BrowserTab[]): AnimatedTab[] {
   const [rendered, setRendered] = useState<AnimatedTab[]>(() => tabs.map(tab => ({ tab, exiting: false })));
@@ -37,7 +37,7 @@ export function useAnimatedTabs(tabs: BrowserTab[]): AnimatedTab[] {
       const timer = setTimeout(() => {
         setRendered(previous => previous.filter(item => item.tab.id !== id || !item.exiting));
         timers.current.delete(id);
-      }, EXIT_MS);
+      }, MOTION_MS);
       timers.current.set(id, timer);
     }
   }, [rendered]);

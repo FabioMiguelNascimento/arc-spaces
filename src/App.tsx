@@ -2,7 +2,7 @@ import type { BrowserTab, MenuPosition, TabMenu } from "./types";
 import { useSpaces } from "./hooks/useSpaces";
 import { useFirefoxTheme } from "./hooks/useFirefoxTheme";
 import { useContainers } from "./hooks/useContainers";
-import { useAnimatedMenu } from "./hooks/useAnimatedMenu";
+import { useAnimatedPresence } from "./hooks/useAnimatedPresence";
 import { PinnedHeader, SpacesFooter, TabContent } from "./components/SidebarSections";
 import { TabContextMenu } from "./components/TabContextMenu";
 import { NewTabContextMenu } from "./components/NewTabContextMenu";
@@ -15,8 +15,8 @@ export default function App() {
     showSpace, createSpace, updateSpace, reorderSpaces, reorderSpaceTabs, reorderPins,
     moveTabToSpace, setSpacePinned, unpinGlobalTab,
     exportSpaces, importSpaces, newTab, closeTab, unmuteTab, activateTab, openSearchResult, menuAction } = useSpaces();
-  const tabMenu = useAnimatedMenu<TabMenu>();
-  const newTabMenu = useAnimatedMenu<MenuPosition>();
+  const tabMenu = useAnimatedPresence<TabMenu>();
+  const newTabMenu = useAnimatedPresence<MenuPosition>();
 
   function menuPosition(event: React.MouseEvent<HTMLButtonElement>): MenuPosition {
     const trigger = event.currentTarget.getBoundingClientRect();

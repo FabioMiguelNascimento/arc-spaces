@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { MOTION_MS } from "../lib/motion";
 
-const EXIT_DURATION_MS = 170;
-
-export function useAnimatedMenu<T>() {
+export function useAnimatedPresence<T>() {
   const [value, setValue] = useState<T | null>(null);
   const [closing, setClosing] = useState(false);
   const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -26,7 +25,7 @@ export function useAnimatedMenu<T>() {
       setValue(null);
       setClosing(false);
       exitTimer.current = null;
-    }, EXIT_DURATION_MS);
+    }, MOTION_MS);
   }
 
   useEffect(() => () => { if (exitTimer.current) clearTimeout(exitTimer.current); }, []);

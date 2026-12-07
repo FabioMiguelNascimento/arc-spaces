@@ -9,6 +9,7 @@ import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { createPortal } from "react-dom";
 import { dragData } from "../lib/dragIds";
 import { t } from "../lib/i18n";
+import { MOTION_MS } from "../lib/motion";
 import { SidebarDragPreview } from "./SidebarDragPreview";
 import type { DragPreviewData } from "./SidebarDragPreview";
 import { SuckingTabContext, TabSuction } from "./TabSuction";
@@ -52,7 +53,7 @@ export function SidebarDragProvider({ children, onStart, reorderSpaces, reorderS
   useEffect(() => {
     if (!suction) return;
     let cancelled = false;
-    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 260;
+    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : MOTION_MS;
     const timer = window.setTimeout(() => {
       void moveRef.current(suction.tabId, suction.destination).finally(() => {
         if (cancelled) return;
@@ -60,7 +61,7 @@ export function SidebarDragProvider({ children, onStart, reorderSpaces, reorderS
           if (cancelled) return;
           suctionRef.current = null;
           setSuction(null);
-        }, duration ? 200 : 0);
+        }, duration ? MOTION_MS : 0);
       });
     }, duration);
     return () => { cancelled = true; window.clearTimeout(timer); };

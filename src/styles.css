@@ -51,6 +51,11 @@ body.sidebar-drag-active, body.sidebar-drag-active * { cursor: grabbing !importa
 .tab-search-toggle { display: grid; place-items: center; flex: 0 0 28px; height: 29px; padding: 0; border: 0; border-radius: 7px; color: var(--muted); background: transparent; }
 .tab-search-toggle:hover, .tab-search-toggle[aria-expanded="true"] { color: var(--fg); background: var(--hover); }
 .tab-search-panel { display: grid; gap: 8px; min-width: 0; }
+.search-module { transform-origin: top center; animation: search-enter var(--motion-duration) cubic-bezier(.2, .8, .2, 1) both; }
+.search-module.closing { pointer-events: none; animation: search-exit var(--motion-duration) ease-in both; }
+@keyframes search-enter { from { opacity: 0; transform: translateY(-5px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes search-exit { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(-5px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .search-module, .search-module.closing { animation: none; } }
 .tab-search-input { width: 100%; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px; outline: 0; color: var(--fg); background: var(--surface); font-size: 12px; }
 .tab-search-input:focus { border-color: var(--selected-fg); }
 .search-empty { margin: 8px 3px; color: var(--muted); font-size: 11px; }
@@ -83,13 +88,13 @@ body.sidebar-drag-active, body.sidebar-drag-active * { cursor: grabbing !importa
 .preview-mute { flex: none; margin-left: auto; color: var(--muted); }
 .preview-mute.pin-preview-mute { position: absolute; right: 1px; bottom: 1px; margin: 0; border-radius: 4px; background: var(--bg); }
 .pin-item.sucking, .tab-sortable.sucking { visibility: hidden; }
-.tab-suction { position: fixed; z-index: 100; display: flex; align-items: center; gap: 11px; padding: 0 11px; overflow: hidden; border-radius: 7px; color: var(--fg); background: var(--selected); box-shadow: 0 5px 18px #0003; pointer-events: none; animation: tab-suction 260ms cubic-bezier(.45, 0, .9, .5) both; }
+.tab-suction { position: fixed; z-index: 100; display: flex; align-items: center; gap: 11px; padding: 0 11px; overflow: hidden; border-radius: 7px; color: var(--fg); background: var(--selected); box-shadow: 0 5px 18px #0003; pointer-events: none; animation: tab-suction var(--motion-duration) cubic-bezier(.45, 0, .9, .5) both; }
 .tab-suction.pin-suction { justify-content: center; padding: 0; }
 @keyframes tab-suction { from { opacity: 1; transform: translate(0, 0) scale(1); } to { opacity: 0; transform: translate(var(--suction-x), var(--suction-y)) scale(0); } }
 .tab-sortable.drop-target .tab-row, .space-sortable.drop-target .space-icon { box-shadow: inset 0 0 0 2px var(--selected); }
 .tab-row.active { background: var(--selected); color: var(--selected-fg); }
-.pin-visual.tab-entering, .tab-visual.tab-entering { transform-origin: center; animation: tab-open 180ms cubic-bezier(.2, .8, .2, 1) both; }
-.pin-visual.tab-exiting, .tab-visual.tab-exiting { transform-origin: center; pointer-events: none; animation: tab-close 180ms ease-in both; }
+.pin-visual.tab-entering, .tab-visual.tab-entering { transform-origin: center; animation: tab-open var(--motion-duration) cubic-bezier(.2, .8, .2, 1) both; }
+.pin-visual.tab-exiting, .tab-visual.tab-exiting { transform-origin: center; pointer-events: none; animation: tab-close var(--motion-duration) ease-in both; }
 @keyframes tab-open { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); } }
 @keyframes tab-close { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0); } }
 @media (prefers-reduced-motion: reduce) {
@@ -157,7 +162,7 @@ body.sidebar-drag-active, body.sidebar-drag-active * { cursor: grabbing !importa
   box-shadow: 0 12px 30px #0005;
   scrollbar-width: none;
   transform-origin: top left;
-  animation: context-menu-enter 150ms cubic-bezier(.2, .8, .2, 1) both;
+  animation: context-menu-enter var(--motion-duration) cubic-bezier(.2, .8, .2, 1) both;
 }
 @keyframes context-menu-enter {
   from { opacity: 0; transform: translateY(-4px) scale(.98); }
@@ -165,7 +170,7 @@ body.sidebar-drag-active, body.sidebar-drag-active * { cursor: grabbing !importa
 }
 .context-menu.closing {
   pointer-events: none;
-  animation: context-menu-exit 150ms ease-in both;
+  animation: context-menu-exit var(--motion-duration) ease-in both;
 }
 @keyframes context-menu-exit {
   from { opacity: 1; transform: translateY(0) scale(1); }
@@ -188,9 +193,9 @@ body.sidebar-drag-active, body.sidebar-drag-active * { cursor: grabbing !importa
 .menu-divider { height: 1px; margin: 4px 2px; background: var(--border); }
 .context-menu .menu-submenu-trigger { display: flex; align-items: center; gap: 9px; padding: 8px 9px; border-radius: 6px; color: var(--fg); font-size: 12px; }
 .menu-submenu-trigger:hover { background: var(--hover); }
-.menu-chevron { flex: 0 0 16px; margin-left: auto; transition: transform 150ms ease; }
+.menu-chevron { flex: 0 0 16px; margin-left: auto; transition: transform var(--motion-duration) ease; }
 .menu-submenu.open .menu-chevron { transform: rotate(90deg); }
-.menu-submenu-panel { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 180ms cubic-bezier(.2, .8, .2, 1), opacity 150ms ease; }
+.menu-submenu-panel { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--motion-duration) cubic-bezier(.2, .8, .2, 1), opacity var(--motion-duration) ease; }
 .menu-submenu.open .menu-submenu-panel { grid-template-rows: 1fr; opacity: 1; }
 .menu-submenu-items { display: grid; min-height: 0; overflow: hidden; padding-left: 8px; }
 .menu-submenu-items .space-glyph { flex: 0 0 16px; }

@@ -11,6 +11,7 @@ import { useAnimatedTabs } from "../hooks/useAnimatedTabs";
 import { SpaceEditor } from "./SpaceEditor";
 import { SortablePin, SortableSpace, SortableTab } from "./SortableSidebarItems";
 import { TabSearch } from "./TabSearch";
+import { useAnimatedPresence } from "../hooks/useAnimatedPresence";
 
 type OpenMenu = (tab: BrowserTab, event: MouseEvent<HTMLButtonElement>) => void;
 
@@ -42,12 +43,13 @@ export function TabContent({ tabs, allTabs, spaces, containers, navigationErrors
   openSearchResult: (tabId: number, spaceId?: string) => void;
   openMenu: OpenMenu; openNewTabMenu: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
-  const [searchOpen, setSearchOpen] = useState(false);
+  const search = useAnimatedPresence<true>();
+  const searchOpen = search.value !== null && !search.closing;
   const renderedTabs = useAnimatedTabs(tabs);
-  const tabDrop = useDroppable({ id: "tab-zone", data: { kind: "tab-zone", label: t("currentSpaceTabs") }, disabled: searchOpen || renderedTabs.length > 0 });
-  return <section ref={tabDrop.setNodeRef} className={`tab-content ${tabDrop.isOver ? "drop-target" : ""}`} aria-label={searchOpen ? t("searchTabs") : t("currentSpaceTabs")}
+  const tabDrop = useDroppable({ id: "tab-zone", data: { kind: "tab-zone", label: t("currentSpaceTabs") }, disabled: search.value !== null || renderedTabs.length > 0 });
+  return <section ref={tabDrop.setNodeRef} className={`tab-content ${tabDrop.isOver ? "drop-target" : ""}`} aria-label={search.value !== null ? t("searchTabs") : t("currentSpaceTabs")}
     onDoubleClick={event => {
-      if (!searchOpen && (event.target === event.currentTarget ||
+      if (search.value === null && (event.target === event.currentTarget ||
         (event.target instanceof HTMLElement && event.target.classList.contains("tab-list")))) createTab();
     }}>
     <div className="new-tab-row">
@@ -56,13 +58,16 @@ export function TabContent({ tabs, allTabs, spaces, containers, navigationErrors
       <button className="new-tab-picker" title={t("chooseNewTab")} aria-label={t("chooseNewTab")}
         onClick={event => { event.stopPropagation(); openNewTabMenu(event); }}><CaretDownIcon size={16} weight="bold" aria-hidden="true" /></button>
       <button className="tab-search-toggle" type="button" title={t("searchTabs")} aria-label={t("searchTabs")}
-        aria-expanded={searchOpen} onClick={() => setSearchOpen(value => !value)}>
+        aria-expanded={searchOpen} onClick={() => searchOpen ? search.hide() : search.show(true)}>
         {searchOpen ? <XIcon size={16} weight="bold" aria-hidden="true" />
           : <MagnifyingGlassIcon size={16} weight="bold" aria-hidden="true" />}
       </button>
     </div>
-    {searchOpen ? <TabSearch tabs={allTabs} spaces={spaces} containers={containers} navigationErrors={navigationErrors}
-      onSelect={openSearchResult} onClose={() => setSearchOpen(false)} />
+    {search.value !== null ? <div className={`search-module ${search.closing ? "closing" : ""}`}
+      aria-hidden={search.closing} inert={search.closing}>
+      <TabSearch tabs={allTabs} spaces={spaces} containers={containers} navigationErrors={navigationErrors}
+        onSelect={openSearchResult} onClose={search.hide} />
+    </div>
     : <SortableContext items={renderedTabs.map(item => tabDragId(item.tab.id))} strategy={verticalListSortingStrategy}>
       <div className="tab-list">{renderedTabs.map(({ tab, exiting }) =>
         <SortableTab key={tab.id} tab={tab} exiting={exiting}
