@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import type { BrowserTab, MenuPosition, TabMenu } from "./types";
 import { useSpaces } from "./hooks/useSpaces";
 import { useFirefoxTheme } from "./hooks/useFirefoxTheme";
@@ -17,6 +18,7 @@ export default function App() {
     exportSpaces, importSpaces, newTab, closeTab, unmuteTab, activateTab, openSearchResult, menuAction } = useSpaces();
   const tabMenu = useAnimatedPresence<TabMenu>();
   const newTabMenu = useAnimatedPresence<MenuPosition>();
+  const newTabMenuTrigger = useRef<HTMLButtonElement | null>(null);
 
   function menuPosition(event: React.MouseEvent<HTMLButtonElement>): MenuPosition {
     const trigger = event.currentTarget.getBoundingClientRect();
@@ -31,7 +33,22 @@ export default function App() {
   function openMenu(tab: BrowserTab, event: React.MouseEvent<HTMLButtonElement>) {
     event.preventDefault();
     newTabMenu.hide();
+    if (tabMenu.value?.tab.id === tab.id && !tabMenu.closing) {
+      tabMenu.hide();
+      return;
+    }
     tabMenu.show({ tab, ...menuPosition(event) });
+  }
+
+  function openNewTabMenu(event: React.MouseEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    tabMenu.hide();
+    if (newTabMenu.value && !newTabMenu.closing && newTabMenuTrigger.current === event.currentTarget) {
+      newTabMenu.hide();
+      return;
+    }
+    newTabMenuTrigger.current = event.currentTarget;
+    newTabMenu.show(menuPosition(event));
   }
 
   return <SidebarDragProvider onStart={() => { tabMenu.hide(); newTabMenu.hide(); }}
@@ -44,7 +61,7 @@ export default function App() {
       activate={activateTab} closeTab={closeTab} unmuteTab={unmuteTab} openMenu={openMenu} />
     <TabContent tabs={visibleTabs} allTabs={tabs} spaces={spaces} containers={containers} navigationErrors={navigationErrors}
       createTab={() => newTab()} closeTab={closeTab} unmuteTab={unmuteTab} activate={activateTab} openSearchResult={openSearchResult} openMenu={openMenu}
-      openNewTabMenu={event => { event.preventDefault(); tabMenu.hide(); newTabMenu.show(menuPosition(event)); }} />
+      openNewTabMenu={openNewTabMenu} newTabMenuOpen={newTabMenu.value !== null && !newTabMenu.closing} />
     <SpacesFooter spaces={spaces} activeId={activeId} createSpace={createSpace} updateSpace={updateSpace} selectSpace={showSpace}
       exportSpaces={exportSpaces} importSpaces={importSpaces} />
     <TabContextMenu menu={tabMenu.value} closing={tabMenu.closing} tabs={tabs} spaces={spaces} containers={containers} activeId={activeId}

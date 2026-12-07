@@ -37,11 +37,11 @@ export function PinnedHeader({ tabs, containers, navigationErrors, activate, clo
   </div></header>;
 }
 
-export function TabContent({ tabs, allTabs, spaces, containers, navigationErrors, createTab, closeTab, unmuteTab, activate, openSearchResult, openMenu, openNewTabMenu }: {
+export function TabContent({ tabs, allTabs, spaces, containers, navigationErrors, createTab, closeTab, unmuteTab, activate, openSearchResult, openMenu, openNewTabMenu, newTabMenuOpen }: {
   tabs: BrowserTab[]; allTabs: BrowserTab[]; spaces: Space[]; containers: ContainerIdentity[]; navigationErrors: Record<number, string>;
   createTab: () => void; closeTab: (id: number) => void; unmuteTab: (id: number) => void; activate: (id: number) => void;
   openSearchResult: (tabId: number, spaceId?: string) => void;
-  openMenu: OpenMenu; openNewTabMenu: (event: MouseEvent<HTMLButtonElement>) => void;
+  openMenu: OpenMenu; openNewTabMenu: (event: MouseEvent<HTMLButtonElement>) => void; newTabMenuOpen: boolean;
 }) {
   const search = useAnimatedPresence<true>();
   const searchOpen = search.value !== null && !search.closing;
@@ -56,6 +56,7 @@ export function TabContent({ tabs, allTabs, spaces, containers, navigationErrors
     <button className="new-tab" onClick={createTab} onContextMenu={openNewTabMenu}
         title={t("newTabHint")}><PlusIcon size={20} weight="bold" aria-hidden="true" /> {t("newTab")}</button>
       <button className="new-tab-picker" title={t("chooseNewTab")} aria-label={t("chooseNewTab")}
+        aria-haspopup="menu" aria-expanded={newTabMenuOpen}
         onClick={event => { event.stopPropagation(); openNewTabMenu(event); }}><CaretDownIcon size={16} weight="bold" aria-hidden="true" /></button>
       <button className="tab-search-toggle" type="button" title={t("searchTabs")} aria-label={t("searchTabs")}
         aria-expanded={searchOpen} onClick={() => searchOpen ? search.hide() : search.show(true)}>
