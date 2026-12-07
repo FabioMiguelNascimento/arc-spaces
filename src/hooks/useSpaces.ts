@@ -8,6 +8,7 @@ import { t } from "../lib/i18n";
 import { reorderById, reorderSubsetById } from "../lib/reorder";
 import { attachPinKeys } from "../lib/tabIdentity";
 import { migratePinOrder, orderedPinIds, orderedPins } from "../lib/pinOrder";
+import { useUndo } from "./useUndo";
 
 const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const TAB_SPACE_KEY = "spacesSidebar.spaceId";
@@ -44,6 +45,8 @@ export function useSpaces() {
   const pinKeysRef = useRef(new Map<number, Promise<string>>());
   const [navigationErrors, setNavigationErrors] = useState<Record<number, string>>({});
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const undoState = useUndo();
   const spacesRef = useRef<Space[]>([]);
   const activeRef = useRef("");
   const keyRef = useRef("");
@@ -163,8 +166,16 @@ export function useSpaces() {
       }
       await refresh();
       ready = true;
-    })().catch(err => setError(String(err)));
-    const onChange = () => { if (ready) refresh().catch(err => setError(String(err))); };
+    })().catch(err => setError(String(err))).finally(() => setLoading(false));
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+    const onChange = () => {
+      if (!ready) return;
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        refresh().catch(err => setError(String(err)));
+      }, 50);
+    };
     browser.tabs.onCreated.addListener(onChange);
     browser.tabs.onUpdated.addListener(onChange);
     browser.tabs.onMoved.addListener(onChange);
@@ -216,6 +227,7 @@ export function useSpaces() {
       browser.tabs.onMoved.removeListener(onChange);
       browser.tabs.onRemoved.removeListener(onRemoved);
       browser.tabs.onActivated.removeListener(onActivated);
+      if (refreshTimer) clearTimeout(refreshTimer);
     };
   }, [createTabInSpace, persist, refresh]);
 
@@ -296,6 +308,8 @@ export function useSpaces() {
       const tab = (await currentTabs()).find(item => item.id === tabId);
       if (!tab || tab.pinned) return;
       const previous = spacesRef.current.flatMap(space => space.tabs).find(item => item.id === tabId);
+      const previousSpaces = spacesRef.current;
+      const previousActive = activeRef.current;
       if (!previous || spacesRef.current.find(space => space.tabs.some(item => item.id === tabId))?.id === destination) return;
       const next = spacesRef.current.map(space => ({
         ...space,
@@ -305,6 +319,10 @@ export function useSpaces() {
       }));
       await persist(next, tab.active ? destination : activeRef.current);
       await refresh();
+      undoState.offer(t("tabMoved"), async () => {
+        await persist(previousSpaces, previousActive);
+        await refresh();
+      });
     } catch (err) { setError(String(err)); }
   }
 
@@ -313,17 +331,27 @@ export function useSpaces() {
       const selected = activeRef.current;
       const space = spacesRef.current.find(item => item.id === selected);
       if (!space?.tabs.some(tab => tab.id === tabId)) return;
+      const previousSpaces = spacesRef.current;
       const next = spacesRef.current.map(item => item.id === selected
         ? { ...item, tabs: item.tabs.map(tab => tab.id === tabId ? { ...tab, spacePinned: pinned } : tab) }
         : item);
       await persist(next);
+      undoState.offer(pinned ? t("tabPinned") : t("tabUnpinned"), async () => {
+        await persist(previousSpaces);
+      });
     } catch (err) { setError(String(err)); }
   }
 
   async function unpinGlobalTab(tabId: number) {
     try {
+      const previousSpaces = spacesRef.current;
       await browser.tabs.update(tabId, { pinned: false });
       await refresh();
+      undoState.offer(t("tabUnpinned"), async () => {
+        await browser.tabs.update(tabId, { pinned: true });
+        await persist(previousSpaces);
+        await refresh();
+      });
     } catch (err) { setError(String(err)); }
   }
 
@@ -374,6 +402,8 @@ export function useSpaces() {
   async function closeTab(id: number) {
     try {
       const current = await currentTabs();
+      const previousSpaces = spacesRef.current;
+      const previousActive = activeRef.current;
       const closing = current.find(tab => tab.id === id);
       const selected = spacesRef.current.find(space => space.tabs.some(tab => tab.id === id))
         ?? spacesRef.current.find(space => space.id === activeRef.current);
@@ -388,6 +418,15 @@ export function useSpaces() {
       }
       await browser.tabs.remove(id);
       await refresh();
+      const recent: Array<{ tab?: { windowId?: number; sessionId?: string; url?: string } }> =
+        await browser.sessions.getRecentlyClosed({ maxResults: 25 }).catch(() => []);
+      const closed = recent.find(item => item.tab?.windowId === windowIdRef.current && item.tab?.url === closing?.url);
+      undoState.offer(t("tabClosed"), async () => {
+        if (closed?.tab?.sessionId) await browser.sessions.restore(closed.tab.sessionId);
+        else if (closing?.url) await browser.tabs.create({ url: closing.url, active: false });
+        await persist(previousSpaces, previousActive);
+        await refresh();
+      });
     }
     catch (err) { setError(String(err)); }
   }
@@ -430,9 +469,17 @@ export function useSpaces() {
       if (action === "reload") await browser.tabs.reload(tab.id);
       if (action === "duplicate") await browser.tabs.duplicate(tab.id);
       if (action === "pin") {
+        const previousSpaces = spacesRef.current;
         const live = (await currentTabs()).find(item => item.id === tab.id);
         if (!live) return;
         await browser.tabs.update(tab.id, { pinned: !live.pinned });
+        await refresh();
+        undoState.offer(live.pinned ? t("tabUnpinned") : t("tabPinned"), async () => {
+          await browser.tabs.update(tab.id, { pinned: live.pinned });
+          await persist(previousSpaces);
+          await refresh();
+        });
+        return;
       }
       if (action === "pin-space") {
         const next = spacesRef.current.map(space => space.id === activeRef.current
@@ -450,6 +497,15 @@ export function useSpaces() {
         const matches: Array<{ id: string }> = await browser.bookmarks.search({ url: tab.url });
         if (matches.length) await Promise.all(matches.map(item => browser.bookmarks.remove(item.id)));
         else await browser.bookmarks.create({ title: tab.title, url: tab.url });
+        undoState.offer(matches.length ? t("bookmarkRemoved") : t("bookmarkAdded"), async () => {
+          const current: Array<{ id: string }> = await browser.bookmarks.search({ url: tab.url });
+          if (matches.length) {
+            if (!current.length) await browser.bookmarks.create({ title: tab.title, url: tab.url });
+          } else {
+            await Promise.all(current.map(item => browser.bookmarks.remove(item.id)));
+          }
+        });
+        return;
       }
       if (action.startsWith("container:")) {
         if (!/^https?:\/\//i.test(tab.url)) throw new Error(t("cannotOpenInContainer"));
@@ -466,7 +522,8 @@ export function useSpaces() {
     .filter(item => !item.spacePinned)
     .map(item => tabs.find(tab => tab.id === item.id))
     .filter((tab): tab is BrowserTab => !!tab);
-  return { spaces, activeId, tabs, pinned, visibleTabs, navigationErrors, error, setError,
+  return { spaces, activeId, tabs, pinned, visibleTabs, navigationErrors, error, setError, loading,
+    undoNotice: undoState.notice, undo: undoState.undo, dismissUndo: undoState.clear,
     showSpace, createSpace, updateSpace, reorderSpaces, reorderSpaceTabs, reorderPins,
     moveTabToSpace, setSpacePinned, unpinGlobalTab,
     exportSpaces, importSpaces, newTab, closeTab, unmuteTab, activateTab, openSearchResult, reopenClosedTab, menuAction };
