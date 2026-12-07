@@ -7,30 +7,35 @@ import { ContainerGlyph } from "./ContainerGlyph";
 import { MenuExpander } from "./MenuExpander";
 import { MenuIcon } from "./MenuIcon";
 import { PositionedMenu } from "./PositionedMenu";
+import { useRestorableTab } from "../hooks/useRestorableTab";
 
-export function NewTabContextMenu({ position, closing, containers, spaces, activeId, createTab, dismiss }: {
+export function NewTabContextMenu({ position, closing, containers, spaces, activeId, createTab, reopenClosedTab, dismiss }: {
   position: MenuPosition | null; closing: boolean; containers: ContainerIdentity[];
   spaces: Space[]; activeId: string;
-  createTab: (cookieStoreId?: string, spaceId?: string) => void; dismiss: () => void;
+  createTab: (cookieStoreId?: string, spaceId?: string) => void; reopenClosedTab: () => void; dismiss: () => void;
 }) {
   if (!position) return null;
   return <NewTabMenu position={position} closing={closing} containers={containers} spaces={spaces}
-    activeId={activeId} createTab={createTab} dismiss={dismiss} />;
+    activeId={activeId} createTab={createTab} reopenClosedTab={reopenClosedTab} dismiss={dismiss} />;
 }
 
-function NewTabMenu({ position, closing, containers, spaces, activeId, createTab, dismiss }: {
+function NewTabMenu({ position, closing, containers, spaces, activeId, createTab, reopenClosedTab, dismiss }: {
   position: MenuPosition; closing: boolean; containers: ContainerIdentity[];
   spaces: Space[]; activeId: string;
-  createTab: (cookieStoreId?: string, spaceId?: string) => void; dismiss: () => void;
+  createTab: (cookieStoreId?: string, spaceId?: string) => void; reopenClosedTab: () => void; dismiss: () => void;
 }) {
   const [vaultId, setVaultId] = useState<string>();
   const [spaceId, setSpaceId] = useState(activeId);
   const vault = containers.find(item => item.cookieStoreId === vaultId);
   const selectedSpace = spaces.find(space => space.id === spaceId) || spaces.find(space => space.id === activeId);
+  const canReopen = useRestorableTab(true);
 
   return <PositionedMenu position={position} closing={closing} className="new-tab-menu">
     <button role="menuitem" onClick={() => { createTab(vaultId, selectedSpace?.id); dismiss(); }}>
       <MenuIcon name="new-tab" />{t("createTab")}
+    </button>
+    <button role="menuitem" disabled={!canReopen} onClick={() => { reopenClosedTab(); dismiss(); }}>
+      <MenuIcon name="reopen" />{t("reopenClosedTab")}
     </button>
     <div className="menu-divider" />
     <MenuExpander label={<>{vault ? <ContainerGlyph container={vault} /> : <MenuIcon name="container" />}<span className="menu-label">{t("vault")}</span>

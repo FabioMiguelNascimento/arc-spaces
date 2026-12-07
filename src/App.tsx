@@ -15,7 +15,7 @@ export default function App() {
   const { spaces, activeId, tabs, pinned, visibleTabs, navigationErrors, error, setError,
     showSpace, createSpace, updateSpace, reorderSpaces, reorderSpaceTabs, reorderPins,
     moveTabToSpace, setSpacePinned, unpinGlobalTab,
-    exportSpaces, importSpaces, newTab, closeTab, unmuteTab, activateTab, openSearchResult, menuAction } = useSpaces();
+    exportSpaces, importSpaces, newTab, closeTab, unmuteTab, activateTab, openSearchResult, reopenClosedTab, menuAction } = useSpaces();
   const tabMenu = useAnimatedPresence<TabMenu>();
   const newTabMenu = useAnimatedPresence<MenuPosition>();
   const newTabMenuTrigger = useRef<HTMLButtonElement | null>(null);
@@ -67,7 +67,7 @@ export default function App() {
     <TabContextMenu menu={tabMenu.value} closing={tabMenu.closing} tabs={tabs} spaces={spaces} containers={containers} activeId={activeId}
       action={(action, tab) => { tabMenu.hide(); menuAction(action, tab); }} />
     <NewTabContextMenu position={newTabMenu.value} closing={newTabMenu.closing} containers={containers} spaces={spaces} activeId={activeId}
-      createTab={newTab} dismiss={newTabMenu.hide} />
+      createTab={newTab} reopenClosedTab={reopenClosedTab} dismiss={newTabMenu.hide} />
     {error && <div className="error" role="alert" onClick={() => setError("")}>{error}</div>}
     </main>
   </SidebarDragProvider>;

@@ -397,6 +397,17 @@ export function useSpaces() {
     catch (err) { setError(String(err)); }
   }
 
+  async function reopenClosedTab() {
+    try {
+      const recent: Array<{ tab?: { windowId?: number; sessionId?: string } }> =
+        await browser.sessions.getRecentlyClosed({ maxResults: 25 });
+      const closed = recent.find(item => item.tab?.windowId === windowIdRef.current && item.tab.sessionId);
+      if (!closed?.tab?.sessionId) return;
+      await browser.sessions.restore(closed.tab.sessionId);
+      await refresh();
+    } catch (err) { setError(String(err)); }
+  }
+
   async function openSearchResult(tabId: number, spaceId?: string) {
     try {
       if (spaceId && spaceId !== activeRef.current && spacesRef.current.some(space => space.id === spaceId)) {
@@ -416,14 +427,6 @@ export function useSpaces() {
   async function menuAction(action: string, tab: BrowserTab) {
     try {
       if (action === "close") { await closeTab(tab.id); return; }
-      if (action === "reopen") {
-        const recent: Array<{ tab?: { windowId?: number; sessionId?: string } }> =
-          await browser.sessions.getRecentlyClosed({ maxResults: 25 });
-        const closed = recent.find(item => item.tab?.windowId === windowIdRef.current && item.tab.sessionId);
-        if (closed?.tab?.sessionId) await browser.sessions.restore(closed.tab.sessionId);
-        await refresh();
-        return;
-      }
       if (action === "reload") await browser.tabs.reload(tab.id);
       if (action === "duplicate") await browser.tabs.duplicate(tab.id);
       if (action === "pin") {
@@ -466,5 +469,5 @@ export function useSpaces() {
   return { spaces, activeId, tabs, pinned, visibleTabs, navigationErrors, error, setError,
     showSpace, createSpace, updateSpace, reorderSpaces, reorderSpaceTabs, reorderPins,
     moveTabToSpace, setSpacePinned, unpinGlobalTab,
-    exportSpaces, importSpaces, newTab, closeTab, unmuteTab, activateTab, openSearchResult, menuAction };
+    exportSpaces, importSpaces, newTab, closeTab, unmuteTab, activateTab, openSearchResult, reopenClosedTab, menuAction };
 }
