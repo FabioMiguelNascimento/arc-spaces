@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { orderedPinIds } from "../src/lib/pinOrder.ts";
+import { migratePinOrder, orderedPinIds } from "../src/lib/pinOrder.ts";
 
 test("keeps mixed pin order when Firefox assigns new tab IDs", () => {
   const space = { tabs: [{ id: 30, spacePinned: true }], pinOrder: ["local", "work", "home"] };
@@ -19,4 +19,6 @@ test("keeps mixed pin order when Firefox assigns new tab IDs", () => {
 test("reads legacy numeric pin order until it is saved with stable keys", () => {
   const tabs = [{ id: 1, pinned: true, pinKey: "a" }, { id: 2, pinned: true, pinKey: "b" }];
   assert.deepEqual(orderedPinIds(tabs, { tabs: [], pinOrder: [2, 1] }), [2, 1]);
+  assert.deepEqual(migratePinOrder([2, 1], tabs), ["b", "a"]);
+  assert.deepEqual(migratePinOrder(["2", "1"], tabs), ["b", "a"]);
 });

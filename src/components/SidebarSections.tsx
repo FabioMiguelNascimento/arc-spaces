@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { CSSProperties, MouseEvent } from "react";
 import { SortableContext, horizontalListSortingStrategy, rectSortingStrategy, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useDroppable } from "@dnd-kit/core";
-import { CaretDownIcon, PlusIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, MagnifyingGlassIcon, PlusIcon, XIcon } from "@phosphor-icons/react";
 import type { BrowserTab, ContainerIdentity, Space } from "../types";
 import type { SpaceColor, SpaceIconId } from "../lib/spaceIcons";
 import { globalPinDragId, spaceDragId, spacePinDragId, tabDragId } from "../lib/dragIds";
@@ -10,6 +10,7 @@ import { t } from "../lib/i18n";
 import { useAnimatedTabs } from "../hooks/useAnimatedTabs";
 import { SpaceEditor } from "./SpaceEditor";
 import { SortablePin, SortableSpace, SortableTab } from "./SortableSidebarItems";
+import { TabSearch } from "./TabSearch";
 
 type OpenMenu = (tab: BrowserTab, event: MouseEvent<HTMLButtonElement>) => void;
 
@@ -35,31 +36,40 @@ export function PinnedHeader({ tabs, containers, navigationErrors, activate, clo
   </div></header>;
 }
 
-export function TabContent({ tabs, containers, navigationErrors, createTab, closeTab, unmuteTab, activate, openMenu, openNewTabMenu }: {
-  tabs: BrowserTab[]; containers: ContainerIdentity[]; navigationErrors: Record<number, string>;
+export function TabContent({ tabs, allTabs, spaces, containers, navigationErrors, createTab, closeTab, unmuteTab, activate, openSearchResult, openMenu, openNewTabMenu }: {
+  tabs: BrowserTab[]; allTabs: BrowserTab[]; spaces: Space[]; containers: ContainerIdentity[]; navigationErrors: Record<number, string>;
   createTab: () => void; closeTab: (id: number) => void; unmuteTab: (id: number) => void; activate: (id: number) => void;
+  openSearchResult: (tabId: number, spaceId?: string) => void;
   openMenu: OpenMenu; openNewTabMenu: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
+  const [searchOpen, setSearchOpen] = useState(false);
   const renderedTabs = useAnimatedTabs(tabs);
-  const tabDrop = useDroppable({ id: "tab-zone", data: { kind: "tab-zone", label: t("currentSpaceTabs") }, disabled: renderedTabs.length > 0 });
-  return <section ref={tabDrop.setNodeRef} className={`tab-content ${tabDrop.isOver ? "drop-target" : ""}`} aria-label={t("currentSpaceTabs")}
+  const tabDrop = useDroppable({ id: "tab-zone", data: { kind: "tab-zone", label: t("currentSpaceTabs") }, disabled: searchOpen || renderedTabs.length > 0 });
+  return <section ref={tabDrop.setNodeRef} className={`tab-content ${tabDrop.isOver ? "drop-target" : ""}`} aria-label={searchOpen ? t("searchTabs") : t("currentSpaceTabs")}
     onDoubleClick={event => {
-      if (event.target === event.currentTarget ||
-        (event.target instanceof HTMLElement && event.target.classList.contains("tab-list"))) createTab();
+      if (!searchOpen && (event.target === event.currentTarget ||
+        (event.target instanceof HTMLElement && event.target.classList.contains("tab-list")))) createTab();
     }}>
     <div className="new-tab-row">
     <button className="new-tab" onClick={createTab} onContextMenu={openNewTabMenu}
         title={t("newTabHint")}><PlusIcon size={20} weight="bold" aria-hidden="true" /> {t("newTab")}</button>
       <button className="new-tab-picker" title={t("chooseNewTab")} aria-label={t("chooseNewTab")}
         onClick={event => { event.stopPropagation(); openNewTabMenu(event); }}><CaretDownIcon size={16} weight="bold" aria-hidden="true" /></button>
+      <button className="tab-search-toggle" type="button" title={t("searchTabs")} aria-label={t("searchTabs")}
+        aria-expanded={searchOpen} onClick={() => setSearchOpen(value => !value)}>
+        {searchOpen ? <XIcon size={16} weight="bold" aria-hidden="true" />
+          : <MagnifyingGlassIcon size={16} weight="bold" aria-hidden="true" />}
+      </button>
     </div>
-    <SortableContext items={renderedTabs.map(item => tabDragId(item.tab.id))} strategy={verticalListSortingStrategy}>
+    {searchOpen ? <TabSearch tabs={allTabs} spaces={spaces} containers={containers} navigationErrors={navigationErrors}
+      onSelect={openSearchResult} onClose={() => setSearchOpen(false)} />
+    : <SortableContext items={renderedTabs.map(item => tabDragId(item.tab.id))} strategy={verticalListSortingStrategy}>
       <div className="tab-list">{renderedTabs.map(({ tab, exiting }) =>
         <SortableTab key={tab.id} tab={tab} exiting={exiting}
           container={containers.find(item => item.cookieStoreId === tab.cookieStoreId)}
           navigationErrors={navigationErrors} activate={activate} closeTab={closeTab} unmuteTab={unmuteTab} openMenu={openMenu} />
       )}</div>
-    </SortableContext>
+    </SortableContext>}
   </section>;
 }
 

@@ -14,7 +14,7 @@ export default function App() {
   const { spaces, activeId, tabs, pinned, visibleTabs, navigationErrors, error, setError,
     showSpace, createSpace, updateSpace, reorderSpaces, reorderSpaceTabs, reorderPins,
     moveTabToSpace, setSpacePinned, unpinGlobalTab,
-    exportSpaces, importSpaces, newTab, closeTab, unmuteTab, activateTab, menuAction } = useSpaces();
+    exportSpaces, importSpaces, newTab, closeTab, unmuteTab, activateTab, openSearchResult, menuAction } = useSpaces();
   const tabMenu = useAnimatedMenu<TabMenu>();
   const newTabMenu = useAnimatedMenu<MenuPosition>();
 
@@ -42,8 +42,8 @@ export default function App() {
     onKeyDown={event => { if (event.key === "Escape") { tabMenu.hide(); newTabMenu.hide(); } }}>
     <PinnedHeader tabs={pinned} containers={containers} navigationErrors={navigationErrors}
       activate={activateTab} closeTab={closeTab} unmuteTab={unmuteTab} openMenu={openMenu} />
-    <TabContent tabs={visibleTabs} containers={containers} navigationErrors={navigationErrors}
-      createTab={() => newTab()} closeTab={closeTab} unmuteTab={unmuteTab} activate={activateTab} openMenu={openMenu}
+    <TabContent tabs={visibleTabs} allTabs={tabs} spaces={spaces} containers={containers} navigationErrors={navigationErrors}
+      createTab={() => newTab()} closeTab={closeTab} unmuteTab={unmuteTab} activate={activateTab} openSearchResult={openSearchResult} openMenu={openMenu}
       openNewTabMenu={event => { event.preventDefault(); tabMenu.hide(); newTabMenu.show(menuPosition(event)); }} />
     <SpacesFooter spaces={spaces} activeId={activeId} createSpace={createSpace} updateSpace={updateSpace} selectSpace={showSpace}
       exportSpaces={exportSpaces} importSpaces={importSpaces} />

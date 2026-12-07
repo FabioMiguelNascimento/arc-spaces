@@ -4,11 +4,14 @@ Extensão de sidebar para Firefox com Spaces de abas. Cada aba continua aberta n
 
 Arraste abas para mudar sua ordem, solte uma aba sobre um Space para movê-la e arraste os ícones do rodapé para reordenar os Spaces. Ao soltar uma aba em outro Space, ela encolhe em direção ao ícone antes de sair da lista. Todos os pins podem ser reordenados entre si; essa ordem é salva por Space na sidebar. Arrastar uma aba para o header a fixa no Space atual; arrastar um pinado de volta para a lista o desafixa. Também é possível mover itens com teclado: Espaço para pegar/soltar e setas para posicionar.
 
+A lupa busca abas por título ou URL em todos os Spaces. O menu de uma aba oferece a opção de reabrir a última aba fechada na janela atual. Na versão assinada, a ordem dos pins é associada às abas restauradas mesmo quando o Firefox altera seus IDs.
+
 ## Desenvolvimento
 
 ```sh
 npm ci
 npm run build
+npm test
 ```
 
 Para testar, carregue `dist/manifest.json` em `about:debugging#/runtime/this-firefox`.

@@ -1,5 +1,14 @@
 import type { BrowserTab, Space } from "../types";
 
+export function migratePinOrder(order: Space["pinOrder"], tabs: BrowserTab[]): Space["pinOrder"] {
+  if (!order) return undefined;
+  const pinKeys = new Map(tabs.map(tab => [tab.id, tab.pinKey ?? String(tab.id)]));
+  return order.map(value => {
+    const oldId = typeof value === "number" ? value : /^\d+$/.test(value) ? Number(value) : null;
+    return oldId === null ? value : pinKeys.get(oldId) ?? value;
+  });
+}
+
 export function orderedPinIds(tabs: BrowserTab[], space: Space): number[] {
   const global = tabs.filter(tab => tab.pinned).map(tab => tab.id);
   const globalIds = new Set(global);

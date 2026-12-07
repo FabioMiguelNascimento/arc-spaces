@@ -7,7 +7,7 @@ import { downloadSpacesBackup, readSpacesBackup } from "../lib/spacesBackup";
 import { t } from "../lib/i18n";
 import { reorderById, reorderSubsetById } from "../lib/reorder";
 import { attachPinKeys } from "../lib/tabIdentity";
-import { orderedPinIds, orderedPins } from "../lib/pinOrder";
+import { migratePinOrder, orderedPinIds, orderedPins } from "../lib/pinOrder";
 
 const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const TAB_SPACE_KEY = "spacesSidebar.spaceId";
@@ -91,8 +91,9 @@ export function useSpaces() {
     const current = await attachPinKeys(await currentTabs(), canUseSessionValues, pinKeysRef.current);
     if (revision !== revisionRef.current) return refresh();
     const live = new Map(current.filter(tab => !tab.pinned).map(tab => [tab.id, tab]));
-    let next = spacesRef.current.map((space, index) => ({
+    let next: Space[] = spacesRef.current.map((space, index) => ({
       ...space,
+      pinOrder: migratePinOrder(space.pinOrder, current),
       icon: isSpaceIconId(space.icon) ? space.icon : defaultSpaceIcon(index),
       color: isSpaceColor(space.color) ? space.color : spaceColorOptions[index % spaceColorOptions.length].id,
       tabs: space.tabs.filter(tab => live.has(tab.id)).map(tab => ({
@@ -396,6 +397,15 @@ export function useSpaces() {
     catch (err) { setError(String(err)); }
   }
 
+  async function openSearchResult(tabId: number, spaceId?: string) {
+    try {
+      if (spaceId && spaceId !== activeRef.current && spacesRef.current.some(space => space.id === spaceId)) {
+        await persist(spacesRef.current, spaceId);
+      }
+      await browser.tabs.update(tabId, { active: true });
+    } catch (err) { setError(String(err)); }
+  }
+
   async function unmuteTab(id: number) {
     try {
       await browser.tabs.update(id, { muted: false });
@@ -456,5 +466,5 @@ export function useSpaces() {
   return { spaces, activeId, tabs, pinned, visibleTabs, navigationErrors, error, setError,
     showSpace, createSpace, updateSpace, reorderSpaces, reorderSpaceTabs, reorderPins,
     moveTabToSpace, setSpacePinned, unpinGlobalTab,
-    exportSpaces, importSpaces, newTab, closeTab, unmuteTab, activateTab, menuAction };
+    exportSpaces, importSpaces, newTab, closeTab, unmuteTab, activateTab, openSearchResult, menuAction };
 }
