@@ -10,6 +10,7 @@ import { TabContextMenu } from "./components/TabContextMenu";
 import { NewTabContextMenu } from "./components/NewTabContextMenu";
 import { SidebarDragProvider } from "./components/SidebarDragProvider";
 import { t } from "./lib/i18n";
+import { FeedbackStack } from "./components/FeedbackStack";
 
 export default function App() {
   useFirefoxTheme();
@@ -106,12 +107,7 @@ export default function App() {
     <NewTabContextMenu position={newTabMenu.value} closing={newTabMenu.closing} containers={containers} spaces={spaces} activeId={activeId}
       createTab={newTab} reopenClosedTab={reopenClosedTab} dismiss={newTabMenu.hide} />
     </>}
-    {undoNotice && <div className="undo-toast" role="status">
-      <span>{undoNotice.label}</span>
-      <button type="button" onClick={() => void undo()}>{t("undo")}</button>
-      <button type="button" className="undo-dismiss" aria-label={t("close")} onClick={dismissUndo}>×</button>
-    </div>}
-    {error && <div className="error" role="alert" onClick={() => setError("")}>{error}</div>}
+    <FeedbackStack error={error} undoNotice={undoNotice} setError={setError} undo={undo} dismissUndo={dismissUndo} />
     </main>
   </SidebarDragProvider>;
 }
