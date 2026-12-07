@@ -7,6 +7,7 @@ import { MenuIcon } from "./MenuIcon";
 import { PositionedMenu } from "./PositionedMenu";
 import { ToggleMenuItem } from "./ToggleMenuItem";
 import { useBookmarkState } from "../hooks/useBookmarkState";
+import { useRestorableTab } from "../hooks/useRestorableTab";
 
 export function TabContextMenu({ menu, closing, tabs, spaces, containers, activeId, action }: {
   menu: TabMenu | null; closing: boolean; tabs: BrowserTab[]; spaces: Space[]; containers: ContainerIdentity[]; activeId: string;
@@ -14,6 +15,7 @@ export function TabContextMenu({ menu, closing, tabs, spaces, containers, active
 }) {
   const tab = menu ? tabs.find(item => item.id === menu.tab.id) : undefined;
   const bookmarked = useBookmarkState(tab?.url);
+  const canReopen = useRestorableTab(Boolean(menu));
   if (!menu) return null;
   if (!tab) return null;
   const spacePinned = spaces.find(space => space.id === activeId)?.tabs.some(item => item.id === tab.id && item.spacePinned) === true;
@@ -41,6 +43,9 @@ export function TabContextMenu({ menu, closing, tabs, spaces, containers, active
         <ContainerGlyph container={container} />
         {container.name}</button>)}
     </MenuExpander>}
+    <button role="menuitem" disabled={!canReopen} onClick={() => action("reopen", tab)}>
+      <MenuIcon name="reopen" />{t("reopenClosedTab")}
+    </button>
     <div className="menu-divider" />
     <button role="menuitem" className="danger" onClick={() => action("close", tab)}><MenuIcon name="close" />{t("closeTab")}</button>
   </PositionedMenu>;

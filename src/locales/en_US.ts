@@ -37,6 +37,7 @@ export const enUS = {
   pinAllSpaces: "Pin in all Spaces",
   bookmarkTab: "Bookmark tab",
   removeBookmark: "Remove bookmark",
+  reopenClosedTab: "Reopen closed tab",
   moveToSpace: "Move to Space",
   openInContainer: "Open in container",
   closeTab: "Close tab",

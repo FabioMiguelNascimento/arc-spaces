@@ -1,6 +1,7 @@
 import {
   ArrowClockwiseIcon,
   BookmarkSimpleIcon,
+  ClockCounterClockwiseIcon,
   BrowsersIcon,
   CopyIcon,
   PlusSquareIcon,
@@ -12,10 +13,11 @@ import {
 } from "@phosphor-icons/react";
 import type { Icon } from "@phosphor-icons/react";
 
-export type MenuIconName = "reload" | "volume" | "muted" | "duplicate" | "pin" | "bookmark" | "space" | "container" | "close" | "new-tab";
+export type MenuIconName = "reload" | "reopen" | "volume" | "muted" | "duplicate" | "pin" | "bookmark" | "space" | "container" | "close" | "new-tab";
 
 const icons: Record<MenuIconName, Icon> = {
   reload: ArrowClockwiseIcon,
+  reopen: ClockCounterClockwiseIcon,
   volume: SpeakerHighIcon,
   muted: SpeakerSlashIcon,
   duplicate: CopyIcon,

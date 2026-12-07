@@ -39,6 +39,7 @@ export const ptBR = {
   pinAllSpaces: "Fixar em todos os Spaces",
   bookmarkTab: "Adicionar aos favoritos",
   removeBookmark: "Remover dos favoritos",
+  reopenClosedTab: "Reabrir aba fechada",
   moveToSpace: "Mover para Space",
   openInContainer: "Abrir em container",
   closeTab: "Fechar aba",

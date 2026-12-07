@@ -161,6 +161,8 @@ body.sidebar-drag-active, body.sidebar-drag-active * { cursor: grabbing !importa
 .menu-item-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .context-menu button { display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; padding: 8px 9px; border: 0; border-radius: 6px; color: var(--fg); background: transparent; text-align: left; font-size: 12px; }
 .context-menu button:hover { background: var(--hover); }
+.context-menu button:disabled { opacity: .45; cursor: default; }
+.context-menu button:disabled:hover { background: transparent; }
 .context-menu .danger { color: light-dark(#b42335, #ff9c9c); }
 .menu-icon { width: 17px; height: 17px; flex: 0 0 17px; color: var(--fg); }
 .menu-state-check { flex: 0 0 15px; margin-left: auto; color: var(--selected-fg); }

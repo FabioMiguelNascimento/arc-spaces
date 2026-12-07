@@ -39,6 +39,7 @@ export const es = {
   pinAllSpaces: "Fijar en todos los Spaces",
   bookmarkTab: "Añadir a marcadores",
   removeBookmark: "Quitar de marcadores",
+  reopenClosedTab: "Reabrir pestaña cerrada",
   moveToSpace: "Mover a Space",
   openInContainer: "Abrir en contenedor",
   closeTab: "Cerrar pestaña",

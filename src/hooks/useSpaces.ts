@@ -406,6 +406,14 @@ export function useSpaces() {
   async function menuAction(action: string, tab: BrowserTab) {
     try {
       if (action === "close") { await closeTab(tab.id); return; }
+      if (action === "reopen") {
+        const recent: Array<{ tab?: { windowId?: number; sessionId?: string } }> =
+          await browser.sessions.getRecentlyClosed({ maxResults: 25 });
+        const closed = recent.find(item => item.tab?.windowId === windowIdRef.current && item.tab.sessionId);
+        if (closed?.tab?.sessionId) await browser.sessions.restore(closed.tab.sessionId);
+        await refresh();
+        return;
+      }
       if (action === "reload") await browser.tabs.reload(tab.id);
       if (action === "duplicate") await browser.tabs.duplicate(tab.id);
       if (action === "pin") {
